@@ -17,9 +17,11 @@ String formatMetric(String key, double? v) {
   if (key.startsWith('shape.')) return v.toStringAsFixed(3);
   if (key.startsWith('prob.')) return v.toStringAsFixed(2);
   if (key.startsWith('pose.')) return v.toStringAsFixed(1);
-  if (key == 'light.iso') return v.toStringAsFixed(0);
+  if (key == 'light.iso' || key == 'light.sideN') return v.toStringAsFixed(0);
   if (key == 'light.warmth') return v.toStringAsFixed(3);
-  if (key.startsWith('light.bg') || key == 'light.frameY') {
+  if (key.startsWith('light.bg') ||
+      key.startsWith('light.side') ||
+      key == 'light.frameY') {
     return v.toStringAsFixed(1);
   }
   return v.toStringAsFixed(2);

@@ -97,7 +97,7 @@ void main() {
     // 풀이
     expect(find.text('인당이 밝아요 · 전체 운과 의지에 좋은 흐름'), findsOneWidget);
     expect(find.text('63'), findsOneWidget);
-    expect(find.text('어제 아침보다 전체 기색이 밝아졌어요.'), findsOneWidget);
+    expect(find.text('어제 아침보다 주요 부위의 기색이 밝아졌어요.'), findsOneWidget);
     expect(find.text('인당 · 명궁 · 황명'), findsOneWidget);
     expect(find.text('완료'), findsOneWidget);
     expect(find.text('한 번 더 측정'), findsOneWidget);
@@ -358,9 +358,46 @@ void main() {
         await tester.tap(find.widgetWithText(Tab, tab));
         await tester.pumpAndSettle();
       }
+      // 얼굴 양옆 배경이 없는 옛 기록뿐이면 보정값이 없다고 알려 준다
+      await tester.tap(find.widgetWithText(Tab, '반복성'));
+      await tester.pumpAndSettle();
+      expect(find.text('얼굴 전체 색 · 노출 보정'), findsOneWidget);
+      expect(find.textContaining('이 버전으로 측정한 기록부터 보정값이 생겨요'),
+          findsOneWidget);
       await tester.tap(find.widgetWithText(Tab, '학습 데이터'));
       await tester.pumpAndSettle();
       expect(find.text('쌓인 데이터'), findsOneWidget);
+    });
+
+    testWidgets('반복성 탭: 노출 보정 전후 비교', (tester) async {
+      usePhone(tester);
+      // 3일 동안 아침마다 3회 연속 측정. 얼굴은 날마다 조금 다르고, 노출은 제멋대로다.
+      const dayL = [55.0, 56.5, 53.5];
+      const gains = [0.92, 1.0, 1.1, 1.08, 0.9, 1.0, 0.95, 1.12, 1.02];
+      late ReadingStore store;
+      await tester.runAsync(() async {
+        store = await storeWith([
+          for (var d = 0; d < 3; d++)
+            for (var i = 0; i < 3; i++)
+              readingAt(DateTime(2026, 11, 10 + d, 7, 30 + i), metrics: {
+                ...faceMetrics(),
+                ...globalMetrics(l: dayL[d], gain: gains[d * 3 + i]),
+              }),
+        ]);
+      });
+      await tester.pumpWidget(MaterialApp(
+        home: HistoryScreen(store: store, clock: clock),
+      ));
+      await settle(tester);
+      await tester.tap(find.widgetWithText(Tab, '반복성'));
+      await tester.pumpAndSettle();
+      expect(find.text('얼굴 전체 색 · 노출 보정'), findsOneWidget);
+      expect(find.text('보정값이 있는 측정 9회'), findsOneWidget);
+      expect(find.text('밝기 L*'), findsOneWidget);
+      // 보정 후에는 측정 잡음이 사라지고 날마다의 차이(1.50)만 남는다
+      expect(find.textContaining('→ 0.00 · 일간 1.50'), findsOneWidget);
+      expect(find.text('0.00 통과'), findsWidgets);
+      await scrollThrough(tester);
     });
 
     testWidgets('홈: 오늘의 기색 카드', (tester) async {

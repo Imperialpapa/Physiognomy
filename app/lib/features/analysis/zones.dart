@@ -81,6 +81,11 @@ const lightLabels = <String, String>{
   'bgG': '배경 G',
   'bgB': '배경 B',
   'warmth': '배경 따뜻함',
+  'sideR': '얼굴 옆 배경 R',
+  'sideG': '얼굴 옆 배경 G',
+  'sideB': '얼굴 옆 배경 B',
+  'sideSd': '얼굴 옆 배경 고르기 (밝기 산포)',
+  'sideN': '얼굴 옆 배경 표본 수',
   'frameY': '화면 평균 밝기',
   'expoMs': '노출 시간(ms)',
   'iso': 'ISO',
@@ -102,6 +107,10 @@ const faceStatLabels = <String, String>{
   'L': '얼굴 전체 L*',
   'a': '얼굴 전체 a*',
   'b': '얼굴 전체 b*',
+  // 노출 보정한 값 (exposure.dart). 저장하지 않고 재료에서 계산한다.
+  'Ln': '얼굴 전체 L* (노출 보정)',
+  'an': '얼굴 전체 a* (노출 보정)',
+  'bn': '얼굴 전체 b* (노출 보정)',
   'unif': '얼굴 전체 균일도',
 };
 
@@ -174,6 +183,9 @@ final List<String> keyMetrics = [
   'face.L',
   'face.a',
   'face.b',
+  'face.Ln',
+  'face.an',
+  'face.bn',
   for (final z in const [
     'indang',
     'forehead',

@@ -138,7 +138,7 @@ String refLabel(RefType type, int gapDays, Slot refSlot) => switch (type) {
     };
 
 String _outlook(int index) {
-  if (index >= 70) return '전체 기색이 평소보다 한결 맑아요. 미뤄 둔 일을 꺼내기 좋은 날이에요.';
+  if (index >= 70) return '기색이 평소보다 한결 맑아요. 미뤄 둔 일을 꺼내기 좋은 날이에요.';
   if (index >= 58) return '기색이 평소보다 조금 밝아요. 하던 일에 힘을 실어 보세요.';
   if (index >= 43) return '기색이 평소와 비슷해요. 하던 대로 차분히 가면 좋아요.';
   if (index >= 30) return '기색이 평소보다 조금 가라앉았어요. 일정을 가볍게 가져가세요.';
@@ -224,14 +224,15 @@ ComposedText composeText({
     ids.add('head:pyeong');
   }
 
-  // 흐름
+  // 흐름. flowScore는 궁별 상대 밝기 변화를 모은 값이지 얼굴 전체의 밝기 변화가 아니다.
+  // 얼굴 전체의 변화는 노출 보정이 검증될 때까지 말하지 않는다 (설계서 4.3절).
   var flow = '';
   if (ref != null && flowScore != null) {
     final word = flowScore > params.noise
         ? '밝아졌어요'
         : (flowScore < -params.noise ? '가라앉았어요' : '비슷해요');
-    flow =
-        '${refLabel(ref.type, ref.gapDays, ref.point.slot)} 전체 기색이 $word.';
+    flow = '${refLabel(ref.type, ref.gapDays, ref.point.slot)} '
+        '주요 부위의 기색이 $word.';
   }
 
   // 분야

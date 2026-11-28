@@ -60,6 +60,45 @@ class PalaceReading {
       );
 }
 
+/// 얼굴 전체의 색 (노출 보정한 L*, a*, b*)과 기준선 대비 변화.
+///
+/// **기록만 한다.** 판정·기색 지수·문장 어디에도 쓰지 않는다 (규칙 r0.2). 측정 잡음이
+/// 날마다의 변화보다 충분히 작은지 기록으로 확인한 뒤에 판정에 넣는다 (설계서 4.3절).
+class GlobalReading {
+  const GlobalReading({
+    required this.values,
+    required this.normVersion,
+    this.stateZ = const {},
+    this.flowZ = const {},
+  });
+
+  /// 보정한 값: L, a, b.
+  final Map<String, double> values;
+
+  /// 상태: 기준선 대비 z. 기준선에 이 특징이 없으면 비어 있다.
+  final Map<String, double> stateZ;
+
+  /// 흐름: 비교 대상 대비 z.
+  final Map<String, double> flowZ;
+
+  /// 노출 보정 계산식의 버전.
+  final String normVersion;
+
+  Map<String, Object?> toJson() => {
+        'norm': normVersion,
+        'values': _roundMap(values),
+        if (stateZ.isNotEmpty) 'stateZ': _roundMap(stateZ),
+        if (flowZ.isNotEmpty) 'flowZ': _roundMap(flowZ),
+      };
+
+  factory GlobalReading.fromJson(Map<String, dynamic> j) => GlobalReading(
+        normVersion: j['norm'] as String? ?? '',
+        values: _doubleMap(j['values']),
+        stateZ: _doubleMap(j['stateZ']),
+        flowZ: _doubleMap(j['flowZ']),
+      );
+}
+
 class DomainLine {
   const DomainLine(this.domain, this.level, this.text);
 
@@ -159,6 +198,7 @@ class Interpretation {
     this.gapDays,
     this.index,
     this.flowScore,
+    this.global,
     this.templateIds = const [],
     this.contextUsed = const [],
     this.source = 'template',
@@ -194,8 +234,12 @@ class Interpretation {
   /// 기색 지수 0~100. 기준선이 없으면 null.
   final int? index;
 
-  /// 비교 대상 대비 밝기 흐름 (가중 평균 z). 비교 대상이 없으면 null.
+  /// 비교 대상 대비 밝기 흐름: 궁별 상대 밝기 변화의 가중 평균 z. 비교 대상이 없으면 null.
+  /// 얼굴 전체의 밝기 변화가 아니다 (그것은 [global]에 기록만 한다).
   final double? flowScore;
+
+  /// 얼굴 전체의 색 변화 (기록만 함). 배경 기준이 없는 측정이면 null.
+  final GlobalReading? global;
 
   /// 분야 id → 점수 (−2~+2).
   final Map<String, double> domainScores;
@@ -239,6 +283,7 @@ class Interpretation {
         'palaces': [for (final p in palaces) p.toJson()],
         if (index != null) 'index': index,
         if (flowScore != null) 'flowScore': _round(flowScore!),
+        if (global != null) 'global': global!.toJson(),
         'domainScores': _roundMap(domainScores),
         'text': text.toJson(),
         'templateIds': templateIds,
@@ -275,6 +320,10 @@ class Interpretation {
         ],
         index: (j['index'] as num?)?.toInt(),
         flowScore: (j['flowScore'] as num?)?.toDouble(),
+        global: j['global'] is Map
+            ? GlobalReading.fromJson(
+                Map<String, dynamic>.from(j['global'] as Map))
+            : null,
         domainScores: _doubleMap(j['domainScores']),
         text: ReadingText.fromJson(
             Map<String, dynamic>.from((j['text'] as Map?) ?? const {})),

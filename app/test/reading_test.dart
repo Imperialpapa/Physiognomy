@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gisaek/core/reading.dart';
+import 'package:gisaek/features/analysis/exposure.dart';
 import 'package:gisaek/features/reading/baseline.dart';
 import 'package:gisaek/features/reading/interpretation.dart';
 import 'package:gisaek/features/reading/interpreter.dart';
@@ -171,7 +173,7 @@ void main() {
       expect(it.text.luckyColor, isNull);
       expect(it.refType, RefType.sameSlot);
       expect(it.gapDays, 1);
-      expect(it.text.flow, '어제 아침보다 전체 기색이 비슷해요.');
+      expect(it.text.flow, '어제 아침보다 주요 부위의 기색이 비슷해요.');
       expect(it.ruleVersion, kRuleVersion);
       expect(it.paramsVersion, 'p0.1');
     });
@@ -188,7 +190,7 @@ void main() {
       expect(it.domainScores['wealth'], 0.0);
       expect(it.text.headline, '인당이 밝아요 · 전체 운과 의지에 좋은 흐름');
       expect(it.text.palaceLines.keys, ['myeong']);
-      expect(it.text.flow, '어제 아침보다 전체 기색이 밝아졌어요.');
+      expect(it.text.flow, '어제 아침보다 주요 부위의 기색이 밝아졌어요.');
       final career =
           it.text.domains.firstWhere((d) => d.domain == Domain.career);
       expect(career.level, 4);
@@ -387,6 +389,116 @@ void main() {
       expect(sum, closeTo(1.0, 1e-9));
       expect(RuleParams.defaults.palaceWeights.keys.toSet(),
           {for (final p in palaceDefs) p.id});
+    });
+  });
+
+  group('얼굴 전체 색 (기록만 한다)', () {
+    const jitterL = [0.2, -0.1, 0.0, 0.1, -0.2, 0.1, 0.0, -0.1];
+    const gains = [1.0, 0.9, 1.1, 0.95, 1.05, 1.15, 0.9, 1.0];
+    // 11/10 ~ 11/17: 얼굴 전체 밝기는 55 안팎, 카메라 노출은 날마다 제멋대로
+    final history = [
+      for (var d = 0; d < 8; d++)
+        readingAt(
+          DateTime(2026, 11, 10 + d, 7, 30),
+          metrics: {
+            ...faceMetrics(jitter: jitterL[d] / 2),
+            ...globalMetrics(l: 55 + jitterL[d], gain: gains[d]),
+          },
+        ),
+    ];
+    final t = DateTime(2026, 11, 18, 7, 30);
+    Reading today({double l = 55, double gain = 1}) => readingAt(t,
+        metrics: {...faceMetrics(), ...globalMetrics(l: l, gain: gain)});
+
+    test('노출과 무관하게 기준선 대비 변화를 남긴다', () {
+      // 얼굴 전체가 3만큼 어두워졌고, 카메라는 오히려 밝게 찍었다
+      final it = interpret(
+          reading: today(l: 52, gain: 1.2), history: history, now: t);
+      final g = it.global!;
+      expect(g.normVersion, kExposureNormVersion);
+      expect(g.values['L'], closeTo(52, 1e-4));
+      expect(g.values['a'], closeTo(15, 1e-4));
+      expect(g.stateZ['L'], lessThan(-2));
+      expect(g.stateZ['a']!.abs(), lessThan(0.5));
+      expect(g.flowZ['L'], lessThan(-1.5)); // 어제(54.9)보다도 어둡다
+      // 평소와 같은 날은 노출이 달라도 0 근처
+      final same = interpret(
+          reading: today(gain: 0.85), history: history, now: t);
+      expect(same.global!.stateZ['L']!.abs(), lessThan(0.3));
+    });
+
+    test('판정·지수·문장에는 들어가지 않는다', () {
+      final normal = interpret(reading: today(), history: history, now: t);
+      final dark =
+          interpret(reading: today(l: 40), history: history, now: t);
+      expect(dark.global!.stateZ['L'], lessThan(-5));
+      expect(jsonEncode([for (final p in dark.palaces) p.toJson()]),
+          jsonEncode([for (final p in normal.palaces) p.toJson()]));
+      expect(dark.index, normal.index);
+      expect(dark.flowScore, normal.flowScore);
+      expect(dark.domainScores, normal.domainScores);
+      expect(jsonEncode(dark.text.toJson()), jsonEncode(normal.text.toJson()));
+      expect(dark.templateIds, normal.templateIds);
+      expect(dark.confidence, normal.confidence);
+    });
+
+    test('배경 기준이 없는 측정에는 남기지 않는다', () {
+      final it = interpret(
+          reading: readingAt(t), history: morningHistory(8), now: t);
+      expect(it.global, isNull);
+      expect(it.toJson().containsKey('global'), isFalse);
+      // 기준선에는 없고 오늘만 있으면 값만 남는다
+      final only = interpret(
+          reading: today(), history: morningHistory(8), now: t);
+      expect(only.global!.values.keys, ['L', 'a', 'b']);
+      expect(only.global!.stateZ, isEmpty);
+      expect(only.palaces, hasLength(palaceDefs.length));
+    });
+
+    test('첫 측정에는 값만 남는다', () {
+      final r = today();
+      final it = interpret(reading: r, history: [r], now: t);
+      expect(it.stage, ReadingStage.first);
+      expect(it.global!.values['L'], closeTo(55, 1e-4));
+      expect(it.global!.stateZ, isEmpty);
+    });
+
+    test('같은 아침에 여러 번 재면 보정값의 중앙값을 쓴다', () {
+      final a = today(l: 52, gain: 0.9);
+      final b = readingAt(t.add(const Duration(minutes: 1)),
+          metrics: {...faceMetrics(), ...globalMetrics(l: 52.2, gain: 1.2)});
+      final c = readingAt(t.add(const Duration(minutes: 2)),
+          metrics: {...faceMetrics(), ...globalMetrics(l: 58, gain: 1.0)});
+      final it = interpret(
+          reading: c, history: [...history, a, b], now: t);
+      expect(it.readingIds, hasLength(3));
+      expect(it.global!.values['L'], closeTo(52.2, 1e-4));
+    });
+
+    test('저장 형식 왕복', () {
+      final it = interpret(
+          reading: today(l: 52, gain: 1.2), history: history, now: t);
+      final back = Interpretation.fromJson(
+          jsonDecode(jsonEncode(it.toJson())) as Map<String, dynamic>);
+      expect(back.global!.normVersion, kExposureNormVersion);
+      expect(back.global!.values['L'], closeTo(52, 1e-3));
+      expect(back.global!.stateZ['L'],
+          closeTo(it.global!.stateZ['L']!, 1e-3));
+      expect(back.global!.flowZ.keys, it.global!.flowZ.keys);
+      expect(back.ruleVersion, 'r0.2');
+    });
+
+    test('기본 산포: 기록이 적으면 초기 추정, 하한은 측정 잡음', () {
+      final point = DayPoint.of([today()]);
+      final few = Baseline.build(
+          current: point, points: dayPoints(history.take(1)));
+      expect(few.sigma['face.gL'], closeTo(kGlobalPriorSigma['gL']!, 1e-9));
+      final many =
+          Baseline.build(current: point, points: dayPoints(history));
+      expect(many.center['face.gL'], closeTo(55, 0.11));
+      expect(many.sigma['face.gL'],
+          greaterThanOrEqualTo(kGlobalSigmaFloor['gL']!));
+      expect(many.sigma['face.gL'], lessThan(kGlobalPriorSigma['gL']!));
     });
   });
 }

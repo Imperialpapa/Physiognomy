@@ -11,6 +11,8 @@ gisaek_p0/
 crops/
 gisaek_readings_*.csv
 gisaek_dataset_*.csv
+# 실측값으로 돌리는 회귀 테스트 자료 (이 PC에만 둔다)
+app/test/local/
 
 # 서명 키
 *.jks

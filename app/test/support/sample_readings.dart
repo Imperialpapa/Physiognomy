@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:gisaek/core/reading.dart';
 import 'package:gisaek/core/reading_store.dart';
 import 'package:gisaek/features/analysis/engine.dart';
@@ -22,6 +24,32 @@ Map<String, double> faceMetrics({
   }
   m.addAll(overrides);
   return m;
+}
+
+/// 얼굴 전체 색과 얼굴 양옆 배경. [gain]은 카메라 노출 배수(빛 양)다: 얼굴과 배경에
+/// 똑같이 걸리므로, 노출 보정을 거치면 [gain]이 달라도 같은 값이 나와야 한다.
+Map<String, double> globalMetrics({
+  double l = 55,
+  double a = 15,
+  double b = 20,
+  double bgL = 60,
+  double gain = 1,
+}) {
+  final s = math.pow(gain, 1 / 3).toDouble();
+  // 회색 배경의 L* → 8비트 sRGB
+  final y = math.pow(((bgL + 16) * s) / 116, 3).toDouble();
+  final v =
+      255 * (y <= 0.0031308 ? 12.92 * y : 1.055 * math.pow(y, 1 / 2.4) - 0.055);
+  return {
+    'face.L': (l + 16) * s - 16,
+    'face.a': a * s,
+    'face.b': b * s,
+    'light.sideR': v,
+    'light.sideG': v,
+    'light.sideB': v,
+    'light.sideSd': 1.5,
+    'light.sideN': 400,
+  };
 }
 
 Reading readingAt(

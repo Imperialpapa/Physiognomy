@@ -39,6 +39,18 @@ void rgbToLab(int r, int g, int b, List<double> out, [int offset = 0]) {
   out[offset + 2] = 200 * (fy - fz);
 }
 
+/// sRGB(0~255, 소수 허용) → CIELAB(D65). 여러 화소의 평균·중앙값처럼 정수가 아닌 값에 쓴다.
+(double, double, double) srgbToLab(double r, double g, double b) {
+  double lin(double v) => _srgbToLinear(v.clamp(0, 255) / 255);
+  final rl = lin(r);
+  final gl = lin(g);
+  final bl = lin(b);
+  final fx = _labF((0.4124564 * rl + 0.3575761 * gl + 0.1804375 * bl) / _xn);
+  final fy = _labF((0.2126729 * rl + 0.7151522 * gl + 0.0721750 * bl) / _yn);
+  final fz = _labF((0.0193339 * rl + 0.1191920 * gl + 0.9503041 * bl) / _zn);
+  return (116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz));
+}
+
 /// L* → 상대 휘도 Y (0~1).
 double lToY(double l) {
   final fy = (l + 16) / 116;

@@ -8,6 +8,7 @@ import '../../core/format.dart';
 import '../../core/reading.dart';
 import '../../core/reading_store.dart';
 import '../analysis/engine.dart';
+import '../analysis/exposure.dart';
 import '../analysis/zones.dart';
 import '../dialogue/answer.dart';
 import '../learning/dataset.dart';
@@ -238,6 +239,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
         ),
         const SizedBox(height: 8),
+        _exposureCard(theme),
+        const SizedBox(height: 8),
         SegmentedButton<bool>(
           segments: const [
             ButtonSegment(value: true, label: Text('주요 지표')),
@@ -290,14 +293,99 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
+  static (Color, String) _verdictStyle(RepeatVerdict v) => switch (v) {
+        RepeatVerdict.pass => (Colors.green, '통과'),
+        RepeatVerdict.borderline => (Colors.orange, '경계'),
+        RepeatVerdict.fail => (Colors.red, '미달'),
+        RepeatVerdict.insufficient => (Colors.grey, '부족'),
+        RepeatVerdict.info => (Colors.blueGrey, '참고'),
+      };
+
+  /// 얼굴 전체 색의 노출 보정 전후 비교. 보정값이 있는 측정끼리만 견준다.
+  Widget _exposureCard(ThemeData theme) {
+    const rows = [
+      ('face.L', kFaceLn, '밝기 L*'),
+      ('face.a', kFaceAn, '붉은기 a*'),
+      ('face.b', kFaceBn, '노란기 b*'),
+    ];
+    final usable = [
+      for (final r in _current)
+        if (normalizedFace(r.metrics).isNotEmpty) r,
+    ];
+    final report = computeRepeatability(usable, metrics: [
+      for (final (raw, norm, _) in rows) ...[raw, norm],
+    ]);
+    MetricRepeatability of(String key) =>
+        report.metrics.firstWhere((m) => m.metric == key);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('얼굴 전체 색 · 노출 보정', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 6),
+            if (usable.isEmpty)
+              const Text('이 버전으로 측정한 기록부터 보정값이 생겨요. '
+                  '얼굴 양옆으로 벽이 보이게 찍어 주세요.')
+            else ...[
+              Text('보정값이 있는 측정 ${usable.length}회'),
+              const SizedBox(height: 8),
+              for (final (raw, norm, label) in rows)
+                () {
+                  final before = of(raw);
+                  final after = of(norm);
+                  final (color, word) = _verdictStyle(after.verdict);
+                  final ratio = after.ratio;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(label, style: theme.textTheme.titleSmall),
+                              Text(
+                                '측정 간 ${formatMetric(raw, before.withinSd)}'
+                                ' → ${formatMetric(norm, after.withinSd)}'
+                                ' · 일간 ${formatMetric(norm, after.dayToDaySd)}',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          ratio.isFinite
+                              ? '${ratio.toStringAsFixed(2)} $word'
+                              : word,
+                          style: TextStyle(
+                              color: color, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  );
+                }(),
+            ],
+            const SizedBox(height: 4),
+            Text(
+              '카메라가 켤 때마다 다르게 잡는 노출을 얼굴 양옆 배경의 밝기에 견줘 지운 값이에요. '
+              '"측정 간 a → b"는 보정 전과 후의 측정 잡음이고, 오른쪽은 보정 후의 '
+              '측정 간 ÷ 일간이에요. 지금은 기록만 하고 풀이에는 쓰지 않아요. '
+              '이 값이 1/3 아래로 내려오면 얼굴 전체의 변화를 풀이에 넣을 수 있어요.',
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _repeatTile(MetricRepeatability m) {
-    final (Color color, String label) = switch (m.verdict) {
-      RepeatVerdict.pass => (Colors.green, '통과'),
-      RepeatVerdict.borderline => (Colors.orange, '경계'),
-      RepeatVerdict.fail => (Colors.red, '미달'),
-      RepeatVerdict.insufficient => (Colors.grey, '부족'),
-      RepeatVerdict.info => (Colors.blueGrey, '참고'),
-    };
+    final (Color color, String label) = _verdictStyle(m.verdict);
     final score = m.score;
     final scoreText = !score.isFinite
         ? null

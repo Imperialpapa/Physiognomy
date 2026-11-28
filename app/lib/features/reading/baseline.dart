@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../../core/reading.dart';
 import '../../core/stats.dart';
+import '../analysis/exposure.dart';
 import '../timeline/slot_clock.dart';
 import 'rules.dart';
 
@@ -40,6 +41,26 @@ Map<String, double> palaceFeatures(Map<String, double> metrics) {
   return out;
 }
 
+/// 얼굴 전체 특징의 통계 이름: 노출 보정한 L*, a*, b* (exposure.dart).
+const kGlobalStats = <String>['gL', 'ga', 'gb'];
+
+/// 얼굴 전체 특징의 기본 산포와 하한 (초기 추정).
+///
+/// 지금은 기록만 하고 판정에 쓰지 않으므로 [RuleParams]에 넣지 않았다. 판정에 넣을 때
+/// 실제 기록의 분포로 고쳐서 RuleParams로 옮기고 숫자 버전을 올린다 (설계서 10.4절).
+const kGlobalPriorSigma = <String, double>{'gL': 1.2, 'ga': 0.5, 'gb': 0.5};
+const kGlobalSigmaFloor = <String, double>{'gL': 0.5, 'ga': 0.2, 'gb': 0.25};
+
+/// 얼굴 전체 특징값: 'face.gL', 'face.ga', 'face.gb'. 배경 기준이 없는 측정이면 빈 맵.
+Map<String, double> globalFeatures(Map<String, double> metrics) {
+  final n = normalizedFace(metrics);
+  return {
+    if (n[kFaceLn] != null) 'face.gL': n[kFaceLn]!,
+    if (n[kFaceAn] != null) 'face.ga': n[kFaceAn]!,
+    if (n[kFaceBn] != null) 'face.gb': n[kFaceBn]!,
+  };
+}
+
 /// 같은 날 같은 시간대(같은 조명 조건)의 측정을 하나로 접은 점.
 class DayPoint {
   const DayPoint({
@@ -55,7 +76,10 @@ class DayPoint {
   factory DayPoint.of(List<Reading> readings) {
     final sorted = List<Reading>.of(readings)
       ..sort((a, b) => a.takenAt.compareTo(b.takenAt));
-    final per = [for (final r in sorted) palaceFeatures(r.metrics)];
+    final per = [
+      for (final r in sorted)
+        {...palaceFeatures(r.metrics), ...globalFeatures(r.metrics)},
+    ];
     final keys = <String>{for (final f in per) ...f.keys};
     return DayPoint(
       dayKey: sorted.last.dayKey,
@@ -74,7 +98,7 @@ class DayPoint {
   final Slot slot;
   final bool ringLight;
 
-  /// 궁별 특징값의 중앙값.
+  /// 궁별 특징값과 얼굴 전체 특징값의 중앙값.
   final Map<String, double> features;
   final double quality;
   final List<String> readingIds;
@@ -172,15 +196,17 @@ class Baseline {
       if (vs.isEmpty) continue;
       center[k] = median(vs);
       final stat = k.substring(k.indexOf('.') + 1);
-      final prior = params.priorSigma[stat] ?? 1.0;
+      final prior =
+          params.priorSigma[stat] ?? kGlobalPriorSigma[stat] ?? 1.0;
+      final floor =
+          params.sigmaFloor[stat] ?? kGlobalSigmaFloor[stat] ?? 0.0;
       final n = vs.length;
       final s = n >= 5 ? robustSd(vs) : (n >= 2 ? sampleSd(vs) : double.nan);
       final variance = s.isFinite
           ? (n * s * s + params.priorStrength * prior * prior) /
               (n + params.priorStrength)
           : prior * prior;
-      sigma[k] =
-          math.max(math.sqrt(variance), params.sigmaFloor[stat] ?? 0.0);
+      sigma[k] = math.max(math.sqrt(variance), floor);
     }
     return Baseline(
       center: center,

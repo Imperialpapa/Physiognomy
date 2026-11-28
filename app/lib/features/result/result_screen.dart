@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/format.dart';
 import '../../core/reading.dart';
 import '../../core/reading_store.dart';
+import '../analysis/exposure.dart';
 import '../analysis/zones.dart';
 import '../capture/capture_screen.dart';
 import '../timeline/slot_clock.dart';
@@ -34,6 +35,11 @@ class ResultScreen extends StatefulWidget {
 
 class _ResultScreenState extends State<ResultScreen> {
   Reading? _prev;
+
+  /// 저장된 지표에 계산 지표(노출 보정한 얼굴 색)를 더한 값.
+  late final Map<String, double> _values =
+      withDerivedMetrics(widget.reading.metrics);
+  Map<String, double> _prevValues = const {};
   bool _overlay = true;
 
   @override
@@ -54,7 +60,11 @@ class _ResultScreenState extends State<ResultScreen> {
       }
     }
     if (!mounted) return;
-    setState(() => _prev = prev);
+    setState(() {
+      _prev = prev;
+      _prevValues =
+          prev == null ? const {} : withDerivedMetrics(prev.metrics);
+    });
   }
 
   Future<void> _shareOverlay() async {
@@ -78,7 +88,7 @@ class _ResultScreenState extends State<ResultScreen> {
   Widget build(BuildContext context) {
     final r = widget.reading;
     final theme = Theme.of(context);
-    final keys = r.metrics.keys.toList()..sort(compareMetricKeys);
+    final keys = _values.keys.toList()..sort(compareMetricKeys);
     List<String> group(String prefix) =>
         keys.where((k) => k.startsWith('$prefix.')).toList();
 
@@ -287,9 +297,9 @@ class _ResultScreenState extends State<ResultScreen> {
 
   Widget _metricRow(ThemeData theme, String key, {String? label}) {
     final r = widget.reading;
-    final v = r.metrics[key];
+    final v = _values[key];
     final sd = r.spread[key];
-    final pv = _prev?.metrics[key];
+    final pv = _prevValues[key];
     final delta = (v != null && pv != null) ? v - pv : null;
     const tabular = [FontFeature.tabularFigures()];
     return Padding(

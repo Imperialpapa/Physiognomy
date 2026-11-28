@@ -171,6 +171,10 @@ String buildDatasetCsv(List<LabeledDay> dataset) {
       'color_${p.id}',
       for (final s in kColorStats) 'z_${p.id}_$s',
     ],
+    // 얼굴 전체의 색 (노출 보정). 기록만 하는 특징이라 판정·지수에는 들어 있지 않다.
+    'norm',
+    for (final s in _globalStats) 'face_$s',
+    for (final s in _globalStats) 'z_face_$s',
     'rating',
     for (final d in Domain.values) 'event_${d.name}',
     'lagDays',
@@ -198,6 +202,9 @@ String buildDatasetCsv(List<LabeledDay> dataset) {
         f?.palace(p.id)?.color.name ?? '',
         for (final s in kColorStats) _num(f?.palace(p.id)?.stateZ[s]),
       ],
+      f?.global?.normVersion ?? '',
+      for (final s in _globalStats) _num(f?.global?.values[s]),
+      for (final s in _globalStats) _num(f?.global?.stateZ[s]),
       row.rating?.toString() ?? '',
       for (final d in Domain.values) row.event(d)?.toString() ?? '',
       row.lagDays.toString(),
@@ -209,6 +216,8 @@ String buildDatasetCsv(List<LabeledDay> dataset) {
   }
   return '﻿${lines.join('\r\n')}\r\n';
 }
+
+const _globalStats = <String>['L', 'a', 'b'];
 
 String _num(double? v) =>
     (v == null || !v.isFinite) ? '' : v.toStringAsFixed(3);

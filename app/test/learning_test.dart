@@ -161,6 +161,43 @@ void main() {
       expect(lines[1].split(',')[header.indexOf('index')], '');
     });
 
+    test('CSV: 얼굴 전체 색(노출 보정)은 기록만 하는 열로 따로 나간다', () {
+      final withGlobal = [
+        for (var d = 0; d < 8; d++)
+          readingAt(DateTime(2026, 11, 10 + d, 7, 30),
+              metrics: {...faceMetrics(), ...globalMetrics()}),
+      ];
+      final r = readingAt(DateTime(2026, 11, 18, 7, 30),
+          metrics: {...faceMetrics(), ...globalMetrics(l: 52, gain: 1.2)});
+      final it = interpret(reading: r, history: withGlobal, now: r.takenAt);
+      final csv = buildDatasetCsv(buildDataset(interpretations: [
+        it
+      ], answers: [
+        retro(QuestionIds.retroRating, '2026-11-18', nextMorning,
+            const {'rating': 3}),
+      ]));
+      final lines = csv.substring(1).trim().split('\r\n');
+      final header = lines.first.split(',');
+      final row = lines[1].split(',');
+      expect(row, hasLength(header.length));
+      expect(row[header.indexOf('norm')], 'n1');
+      expect(row[header.indexOf('rule')], 'r0.2');
+      expect(double.parse(row[header.indexOf('face_L')]), closeTo(52, 1e-3));
+      expect(double.parse(row[header.indexOf('z_face_L')]), lessThan(-2));
+      // 얼굴 전체가 어두워졌어도 기색 지수는 그대로다 (판정에 쓰지 않는다)
+      expect(row[header.indexOf('index')], '50');
+
+      // 배경 기준이 없던 풀이는 빈칸
+      final plain = buildDatasetCsv(buildDataset(interpretations: [
+        morningIt
+      ], answers: [
+        retro(QuestionIds.retroRating, '2026-11-18', nextMorning,
+            const {'rating': 3}),
+      ])).substring(1).trim().split('\r\n')[1].split(',');
+      expect(plain[header.indexOf('norm')], '');
+      expect(plain[header.indexOf('z_face_L')], '');
+    });
+
     test('상관은 짝지어진 날이 8일 이상일 때만 낸다', () {
       List<LabeledDay> days(int n) => [
             for (var i = 0; i < n; i++)

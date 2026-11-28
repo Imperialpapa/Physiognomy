@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../../core/reading.dart';
+import '../analysis/exposure.dart';
 import 'baseline.dart';
 import 'interpretation.dart';
 import 'rules.dart';
@@ -119,6 +120,34 @@ Interpretation interpret({
     if (wsum > 0) domainScores[d.name] = sum / wsum;
   }
 
+  // 얼굴 전체의 색 변화: 기록만 한다. 아래의 판정·지수·문장에는 들어가지 않는다.
+  GlobalReading? global;
+  final globalValues = <String, double>{};
+  final globalState = <String, double>{};
+  final globalFlow = <String, double>{};
+  for (final s in kGlobalStats) {
+    final key = 'face.$s';
+    final cur = current.features[key];
+    if (cur == null) continue;
+    final name = s.substring(1); // gL → L
+    globalValues[name] = cur;
+    final z = baseline.z(key, cur);
+    if (z != null) globalState[name] = z;
+    final refValue = ref?.point.features[key];
+    final sigma = baseline.sigma[key];
+    if (refValue != null && sigma != null && sigma > 0) {
+      globalFlow[name] = (cur - refValue) / (math.sqrt2 * sigma);
+    }
+  }
+  if (globalValues.isNotEmpty) {
+    global = GlobalReading(
+      values: globalValues,
+      stateZ: globalState,
+      flowZ: globalFlow,
+      normVersion: kExposureNormVersion,
+    );
+  }
+
   final stage = baseline.isEmpty
       ? ReadingStage.first
       : (baseline.days < params.maturityDays
@@ -172,6 +201,7 @@ Interpretation interpret({
     palaces: palaces,
     index: index,
     flowScore: flowScore,
+    global: global,
     domainScores: domainScores,
     text: composed.text,
     templateIds: composed.templateIds,

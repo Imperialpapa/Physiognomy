@@ -1,5 +1,6 @@
 import '../../core/reading.dart';
 import '../../core/stats.dart';
+import '../analysis/exposure.dart';
 import '../analysis/zones.dart';
 import '../timeline/slot_clock.dart';
 
@@ -205,36 +206,45 @@ RepeatabilityReport computeRepeatability(
     daysPerSlot.update(rs.first.slot, (v) => v + 1, ifAbsent: () => 1);
   }
 
+  // 저장된 지표에 계산 지표(노출 보정한 얼굴 색)를 더해서 본다. 계산 지표는 재료만 있으면
+  // 지난 측정에도 생기므로, 계산식을 고친 뒤에도 같은 기록으로 다시 판정할 수 있다.
+  final values = <String, Map<String, double>>{
+    for (final r in readings) r.id: withDerivedMetrics(r.metrics),
+  };
+  double? value(Reading r, String m) => values[r.id]?[m];
+
   final keys = (metrics ??
-          <String>{for (final r in readings) ...r.metrics.keys})
+          <String>{for (final v in values.values) ...v.keys})
       .toList()
     ..sort(compareMetricKeys);
 
   final results = <MetricRepeatability>[];
   for (final m in keys) {
     final within = pooledWithinSd([
-      for (final s in sessions) [for (final r in s.readings) ?r.metrics[m]],
+      for (final s in sessions) [for (final r in s.readings) ?value(r, m)],
     ]);
 
     final perSlot = <Slot, List<double>>{};
     for (final rs in byDaySlot.values) {
-      final vs = [for (final r in rs) ?r.metrics[m]];
+      final vs = [for (final r in rs) ?value(r, m)];
       if (vs.isEmpty) continue;
       perSlot.putIfAbsent(rs.first.slot, () => []).add(median(vs));
     }
     final day = pooledWithinSd(perSlot.values);
 
+    // 계산 지표에는 프레임 간 편차가 없다 (측정 1회의 대푯값에서 계산하므로).
     final bursts = [for (final r in readings) ?r.spread[m]];
+    final all = [for (final r in readings) ?value(r, m)];
 
     results.add(MetricRepeatability(
       metric: m,
-      mean: mean([for (final r in readings) ?r.metrics[m]]),
+      mean: mean(all),
       withinSd: within.sd,
       withinDf: within.df,
       dayToDaySd: day.sd,
       dayDf: day.df,
       burstSd: bursts.isEmpty ? double.nan : median(bursts),
-      n: readings.where((r) => r.metrics.containsKey(m)).length,
+      n: all.length,
     ));
   }
 

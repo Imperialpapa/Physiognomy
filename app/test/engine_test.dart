@@ -1,6 +1,11 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gisaek/core/color.dart';
 import 'package:gisaek/core/face_geometry.dart';
 import 'package:gisaek/features/analysis/engine.dart';
+import 'package:gisaek/features/analysis/exposure.dart';
 import 'package:gisaek/features/analysis/zones.dart';
 import 'package:image/image.dart' as img;
 
@@ -71,11 +76,13 @@ void main() {
       expect(base.quality, greaterThan(0.85));
     });
 
+    // 핵심 지표에는 저장하지 않고 계산하는 값(노출 보정한 얼굴 색)도 들어 있다
     test('버퍼 회전과 무관하게 같은 결과', () {
+      final expected = withDerivedMetrics(base.metrics);
       for (final rot in [0, 90, 180]) {
-        final other = analyze(face, rotation: rot);
+        final other = withDerivedMetrics(analyze(face, rotation: rot).metrics);
         for (final k in keyMetrics) {
-          expect(other.metrics[k], closeTo(base.metrics[k]!, 0.35),
+          expect(other[k], closeTo(expected[k]!, 0.35),
               reason: 'rotation $rot, $k');
         }
       }
@@ -86,8 +93,10 @@ void main() {
       final r = analyze(m, mirrored: true);
       expect(r.metrics['undereyeL.dL'], closeTo(base.metrics['undereyeL.dL']!, 0.5));
       expect(r.metrics['undereyeR.dL'], closeTo(0, 1.0));
+      final expected = withDerivedMetrics(base.metrics);
+      final mirrored = withDerivedMetrics(r.metrics);
       for (final k in keyMetrics) {
-        expect(r.metrics[k], closeTo(base.metrics[k]!, 0.5), reason: k);
+        expect(mirrored[k], closeTo(expected[k]!, 0.5), reason: k);
       }
     });
 
@@ -176,6 +185,101 @@ void main() {
       expect(burst.framesUsed, 2);
       expect(burst.warnings, isNotEmpty);
       expect(() => analyzeBurst([bad]), throwsA(isA<AnalysisException>()));
+    });
+  });
+
+  group('얼굴 양옆 배경과 노출 보정', () {
+    final face = buildSyntheticFace();
+    late final FrameAnalysis base = analyze(face);
+
+    /// 모든 화소의 빛 양을 [gain]배로 (카메라 노출이 달라진 경우).
+    SyntheticFace exposed(SyntheticFace f, double gain) {
+      int ch(int v) {
+        final y = srgb8ToLinear(v) * gain;
+        final e = y <= 0.0031308
+            ? 12.92 * y
+            : 1.055 * math.pow(y, 1 / 2.4) - 0.055;
+        return (255 * e).round().clamp(0, 255).toInt();
+      }
+
+      return SyntheticFace(
+        Int32List.fromList([
+          for (final p in f.pixels)
+            rgb(ch(packedR(p)), ch(packedG(p)), ch(packedB(p))),
+        ]),
+        f.geometry,
+      );
+    }
+
+    test('회색 배경을 그대로 읽는다', () {
+      expect(base.metrics['light.sideR'], closeTo(128, 2));
+      expect(base.metrics['light.sideG'], closeTo(128, 2));
+      expect(base.metrics['light.sideB'], closeTo(128, 2));
+      expect(base.metrics['light.sideSd'], closeTo(0, 0.5));
+      expect(base.metrics['light.sideN'], greaterThan(200));
+    });
+
+    test('턱 아래의 옷 색이 바뀌어도 기준은 그대로다', () {
+      final px = Int32List.fromList(face.pixels);
+      final navy = rgb(30, 40, 90);
+      for (var y = 900; y < kUprightH; y++) {
+        for (var x = 0; x < kUprightW; x++) {
+          px[y * kUprightW + x] = navy;
+        }
+      }
+      final clothed = analyze(SyntheticFace(px, face.geometry));
+      // 배경 전체 평균은 옷에 끌려가지만
+      expect(clothed.metrics['light.bgR'], lessThan(110));
+      // 얼굴 양옆 배경과 보정값은 그대로다
+      expect(clothed.metrics['light.sideR'], closeTo(128, 2));
+      final a = normalizedFace(base.metrics);
+      final b = normalizedFace(clothed.metrics);
+      expect(b[kFaceLn], closeTo(a[kFaceLn]!, 0.05));
+      expect(b[kFaceAn], closeTo(a[kFaceAn]!, 0.05));
+    });
+
+    test('노출이 달라지면 얼굴 색은 변하지만 보정값은 같다', () {
+      final dim = analyze(exposed(face, 0.85));
+      final bright = analyze(exposed(face, 1.4));
+      expect(bright.metrics['face.L']! - dim.metrics['face.L']!,
+          greaterThan(10));
+      expect(bright.metrics['face.a']! - dim.metrics['face.a']!,
+          greaterThan(1.5));
+      final a = normalizedFace(dim.metrics);
+      final b = normalizedFace(bright.metrics);
+      final ref = normalizedFace(base.metrics);
+      expect(a[kFaceLn], closeTo(ref[kFaceLn]!, 0.3));
+      expect(b[kFaceLn], closeTo(ref[kFaceLn]!, 0.3));
+      // 단색 합성 영상은 8비트 YUV 반올림이 화소마다 똑같이 걸려 색 성분이 1 가까이
+      // 어긋난다 (실제 영상은 화소 잡음이 평균되어 이보다 작다).
+      for (final k in [kFaceAn, kFaceBn]) {
+        expect(a[k], closeTo(ref[k]!, 1.0), reason: '$k 어둡게');
+        expect(b[k], closeTo(ref[k]!, 1.0), reason: '$k 밝게');
+      }
+    });
+
+    test('얼굴 옆에 배경이 거의 없으면 기준을 내지 않는다', () {
+      // 얼굴 상자가 화면을 가득 채운 경우
+      final g = face.geometry;
+      final wide = analyze(SyntheticFace(
+        face.pixels,
+        FaceGeometry(
+          left: 20,
+          top: g.top,
+          width: kUprightW - 40,
+          height: g.height,
+          yaw: g.yaw,
+          pitch: g.pitch,
+          roll: g.roll,
+          smile: g.smile,
+          leftEyeOpen: g.leftEyeOpen,
+          rightEyeOpen: g.rightEyeOpen,
+          contours: g.contours,
+        ),
+      ));
+      expect(wide.metrics.containsKey('light.sideR'), isFalse);
+      expect(normalizedFace(wide.metrics), isEmpty);
+      expect(wide.metrics.containsKey('light.bgR'), isTrue);
     });
   });
 }

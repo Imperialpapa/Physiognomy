@@ -22,7 +22,13 @@ import 'zones.dart';
 /// 분석 알고리즘 버전. 지표 정의가 바뀌면 올린다 (설계서 10.3절: 엔진 버전 관리).
 /// 반복성 통계는 같은 버전끼리만 비교한다.
 /// p0.2: 이마·턱 옆 부위를 얼굴 윤곽 안으로 맞춤.
+///
+/// 지표를 새로 더하기만 할 때는 올리지 않는다 (기존 지표의 정의가 그대로라 지난 기록과
+/// 비교할 수 있다). 2026-11-28: 얼굴 양옆 배경 light.side* 추가.
 const String kEngineVersion = 'p0.2';
+
+/// 얼굴 양옆 배경을 기준으로 쓰기 위한 최소 표본 수.
+const int kMinSideSamples = 24;
 
 /// 정렬 얼굴 크롭 크기 (설계서 4.2절).
 const int kCropSize = 512;
@@ -611,6 +617,14 @@ FrameAnalysis analyzeFrame(CapturedFrame cf) {
     put('light.bgB', bg.$3);
     put('light.warmth', (bg.$1 - bg.$3) / (bg.$1 + bg.$2 + bg.$3 + 1e-6));
   }
+  final side = _sideBackground(frame, face);
+  if (side != null) {
+    put('light.sideR', side.r);
+    put('light.sideG', side.g);
+    put('light.sideB', side.b);
+    put('light.sideSd', side.sd);
+    put('light.sideN', side.n.toDouble());
+  }
   put('light.frameY', _frameMeanLuma(frame));
   if (frame.exposureTimeNs != null) {
     put('light.expoMs', frame.exposureTimeNs! / 1e6);
@@ -783,6 +797,55 @@ double? _openRatio(List<Vec2> eye) {
   }
   if (n < 20) return null;
   return (sr / n, sg / n, sb / n);
+}
+
+/// 얼굴 양옆 배경: 노출 보정의 기준 (exposure.dart).
+///
+/// 화면 위 끝에서 턱 높이까지, 얼굴 상자를 좌우로 15% 넓힌 바깥만 본다. 턱 아래의 옷과 어깨는
+/// 날마다 바뀌어 기준이 될 수 없으므로 뺀다. 날아간 화소와 아주 어두운 화소도 뺀다.
+/// 머리카락이나 물건이 조금 섞여도 흔들리지 않게 채널별 중앙값을 쓰고, 배경이 얼마나
+/// 고른지 알 수 있게 밝기 산포([sd], 0~255 단위)와 표본 수([n])를 함께 낸다.
+({double r, double g, double b, double sd, int n})? _sideBackground(
+    FrameData f, FaceGeometry face) {
+  final margin = face.width * 0.15;
+  final left = face.left - margin;
+  final right = face.left + face.width + margin;
+  final bottom = face.top + face.height;
+  const grid = 48;
+  final w = f.uprightWidth;
+  final h = f.uprightHeight;
+  final rs = <double>[];
+  final gs = <double>[];
+  final bs = <double>[];
+  final ys = <double>[];
+  for (var j = 0; j < grid; j++) {
+    final y = (j + 0.5) * h / grid;
+    if (y > bottom) break;
+    for (var i = 0; i < grid; i++) {
+      final x = (i + 0.5) * w / grid;
+      if (x >= left && x <= right) continue;
+      final rgb = f.rgbAtUpright(x, y);
+      if (rgb < 0) continue;
+      final r = packedR(rgb);
+      final g = packedG(rgb);
+      final b = packedB(rgb);
+      if (r >= 250 || g >= 250 || b >= 250) continue;
+      final luma = 0.299 * r + 0.587 * g + 0.114 * b;
+      if (luma < 16) continue;
+      rs.add(r.toDouble());
+      gs.add(g.toDouble());
+      bs.add(b.toDouble());
+      ys.add(luma);
+    }
+  }
+  if (rs.length < kMinSideSamples) return null;
+  return (
+    r: median(rs),
+    g: median(gs),
+    b: median(bs),
+    sd: robustSd(ys),
+    n: rs.length,
+  );
 }
 
 double _frameMeanLuma(FrameData f) {

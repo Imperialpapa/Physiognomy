@@ -1,4 +1,5 @@
 import '../../core/reading.dart';
+import '../analysis/exposure.dart';
 import '../analysis/zones.dart';
 
 /// 측정 기록을 CSV로 (엑셀 호환을 위해 UTF-8 BOM, CRLF).
@@ -7,7 +8,9 @@ String buildReadingsCsv(
   List<Reading> readings, {
   Map<String, int> sessionOf = const {},
 }) {
-  final keys = <String>{for (final r in readings) ...r.metrics.keys}.toList()
+  // 계산 지표(노출 보정한 얼굴 색)도 함께 내보낸다.
+  final values = [for (final r in readings) withDerivedMetrics(r.metrics)];
+  final keys = <String>{for (final v in values) ...v.keys}.toList()
     ..sort(compareMetricKeys);
   const contextKeys = ['ringLight', 'glasses', 'makeup', 'bangs'];
   final header = [
@@ -22,7 +25,8 @@ String buildReadingsCsv(
     ...keys,
   ];
   final lines = <String>[header.join(',')];
-  for (final r in readings) {
+  for (var i = 0; i < readings.length; i++) {
+    final r = readings[i];
     lines.add([
       r.id,
       _iso(r.takenAt),
@@ -32,7 +36,7 @@ String buildReadingsCsv(
       r.quality.toStringAsFixed(3),
       for (final k in contextKeys) r.flag(k) ? '1' : '0',
       r.engineVersion,
-      for (final k in keys) _num(r.metrics[k]),
+      for (final k in keys) _num(values[i][k]),
     ].join(','));
   }
   return '﻿${lines.join('\r\n')}\r\n';
