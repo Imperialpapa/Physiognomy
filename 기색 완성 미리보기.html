@@ -1,0 +1,1079 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>기색 완성 미리보기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@500&family=Song+Myung&display=swap">
+<style>
+/* Layout: 관상서 펼침면. 왼쪽은 풀이, 오른쪽은 폰 화면이고, 단계는 기록이 쌓이는 순서대로 내려간다. */
+:root {
+  --paper: #EDF2EF;
+  --surface: #FAFBFA;
+  --surface-2: #F0F4F2;
+  --ink: #17201C;
+  --ink-2: #46524D;
+  --ink-3: #6B7973;
+  --rule: #D2DBD6;
+  --celadon: #2F6B5A;
+  --celadon-wash: rgba(47, 107, 90, 0.12);
+  --zone-fill: rgba(47, 107, 90, 0.16);
+  --gold: #C28F1F;
+  --rose: #C9566D;
+  --indigo: #3D5BA8;
+  --seg-a: #8DBBA9;
+  --seg-b: #4F8F7B;
+  --seg-c: #2C5E4F;
+  --on-seg-a: #0b0b0b;
+  --on-seg-b: #0b0b0b;
+  --on-seg-c: #ffffff;
+  --face: #F3F7F5;
+  --face-line: #7F8F88;
+  --feature: #3F4B46;
+  --frame: #1C2421;
+  --frame-edge: #2E3833;
+  --shadow: 0 1px 2px rgba(23, 32, 28, 0.06), 0 22px 44px -22px rgba(23, 32, 28, 0.32);
+  --f-display: "Song Myung", "Noto Serif KR", serif;
+  --f-hanja: "Noto Serif KR", "Song Myung", serif;
+  --f-body: "IBM Plex Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0F1513;
+    --surface: #171E1B;
+    --surface-2: #1D2522;
+    --ink: #E4EBE7;
+    --ink-2: #B2BEB8;
+    --ink-3: #8A9892;
+    --rule: #2B3532;
+    --celadon: #74B8A2;
+    --celadon-wash: rgba(116, 184, 162, 0.14);
+    --zone-fill: rgba(116, 184, 162, 0.18);
+    --gold: #B98A22;
+    --rose: #D0607C;
+    --indigo: #6C86D8;
+    --seg-a: #2E6656;
+    --seg-b: #4F9A84;
+    --seg-c: #86C4AF;
+    --on-seg-a: #ffffff;
+    --on-seg-b: #0b0b0b;
+    --on-seg-c: #0b0b0b;
+    --face: #1F2724;
+    --face-line: #6F7F78;
+    --feature: #C3CEC8;
+    --frame: #050807;
+    --frame-edge: #2A3430;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 22px 44px -22px rgba(0, 0, 0, 0.75);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0F1513;
+  --surface: #171E1B;
+  --surface-2: #1D2522;
+  --ink: #E4EBE7;
+  --ink-2: #B2BEB8;
+  --ink-3: #8A9892;
+  --rule: #2B3532;
+  --celadon: #74B8A2;
+  --celadon-wash: rgba(116, 184, 162, 0.14);
+  --zone-fill: rgba(116, 184, 162, 0.18);
+  --gold: #B98A22;
+  --rose: #D0607C;
+  --indigo: #6C86D8;
+  --seg-a: #2E6656;
+  --seg-b: #4F9A84;
+  --seg-c: #86C4AF;
+  --on-seg-a: #ffffff;
+  --on-seg-b: #0b0b0b;
+  --on-seg-c: #0b0b0b;
+  --face: #1F2724;
+  --face-line: #6F7F78;
+  --feature: #C3CEC8;
+  --frame: #050807;
+  --frame-edge: #2A3430;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 22px 44px -22px rgba(0, 0, 0, 0.75);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: 16px;
+  line-height: 1.7;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 44px 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 96px;
+}
+.hanja { font-family: var(--f-hanja); }
+.eyebrow {
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+  font-weight: 500;
+  margin: 0;
+}
+h1, h2, h3 { font-family: var(--f-display); font-weight: 400; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(2.1rem, 4.6vw, 3.3rem); line-height: 1.25; letter-spacing: -0.01em; }
+h2 { font-size: clamp(1.6rem, 3vw, 2.15rem); line-height: 1.3; }
+
+/* ── 첫 화면 ─────────────────────────────── */
+.intro { display: flex; flex-direction: column; gap: 40px; }
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 48px;
+  align-items: center;
+}
+.hero-text { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.lead { font-size: 1.08rem; color: var(--ink-2); max-width: 33em; margin: 0; }
+.note { font-size: 0.875rem; color: var(--ink-3); margin: 0; max-width: 36em; }
+.atlas {
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+  padding: 18px 12px 16px;
+  min-width: 0;
+}
+.atlas svg { display: block; width: 100%; height: auto; }
+.atlas figcaption { font-size: 0.875rem; color: var(--ink-2); padding: 10px 10px 0; }
+
+.layers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--rule);
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.layer { background: var(--surface); padding: 20px 20px 22px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.layer .scale { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; color: var(--celadon); margin: 0; }
+.layer h3 { font-size: 1.3rem; }
+.layer p { margin: 0; color: var(--ink-2); font-size: 0.95rem; }
+.layer .when { font-size: 0.8rem; color: var(--ink-3); margin-top: auto; padding-top: 6px; }
+
+/* ── 공통 섹션 머리 ─────────────────────────── */
+.section-head { max-width: 40em; display: flex; flex-direction: column; gap: 10px; margin-bottom: 36px; }
+.section-head p:not(.eyebrow) { margin: 0; color: var(--ink-2); }
+
+/* ── 단계 ──────────────────────────────── */
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 56px;
+  padding-block: 52px;
+  border-top: 1px solid var(--rule);
+  align-items: start;
+}
+.stage:first-of-type { border-top: 0; padding-top: 4px; }
+.stage-text { min-width: 0; padding-top: 24px; }
+.stage-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--celadon);
+  margin: 0 0 8px;
+}
+.stage-when::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--celadon); }
+.stage h3 { font-size: 1.75rem; line-height: 1.3; margin-bottom: 14px; }
+.stage-text p { margin: 0 0 14px; color: var(--ink-2); max-width: 34em; }
+.unlocks { list-style: none; padding: 0; margin: 0 0 18px; display: flex; flex-direction: column; gap: 8px; max-width: 34em; }
+.unlocks li { padding-left: 22px; position: relative; }
+.unlocks li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.78em;
+  width: 11px;
+  height: 1.5px;
+  background: var(--celadon);
+}
+.stage-text .aside {
+  font-size: 0.875rem;
+  color: var(--ink-3);
+  border-left: 2px solid var(--rule);
+  padding-left: 12px;
+}
+.stage-compact { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+.mini-cards { display: grid; gap: 12px; padding-top: 24px; min-width: 0; }
+.mini {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  padding: 16px 18px;
+}
+.mini p { margin: 0; color: var(--ink-2); font-size: 0.95rem; }
+.mini .mini-title { font-weight: 600; color: var(--ink); margin-bottom: 4px; }
+
+/* ── 폰 화면 ─────────────────────────────── */
+.phone-col { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 340px; min-width: 0; }
+.phone {
+  margin: 0;
+  width: 100%;
+  background: var(--frame);
+  border: 1px solid var(--frame-edge);
+  border-radius: 46px;
+  padding: 10px;
+  box-shadow: var(--shadow);
+}
+.screen {
+  background: var(--surface);
+  border-radius: 37px;
+  padding: 12px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.island { width: 88px; height: 22px; border-radius: 12px; background: var(--frame); margin: 0 auto; }
+.appbar { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-top: 4px; }
+.appbar-title { font-family: var(--f-display); font-size: 1.4rem; }
+.meta { font-size: 12px; color: var(--ink-3); }
+.card { background: var(--surface-2); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.card-eyebrow { font-size: 11.5px; color: var(--ink-3); letter-spacing: 0.04em; margin: 0; font-weight: 500; }
+.card-big { font-family: var(--f-display); font-size: 1.3rem; margin: 0; line-height: 1.35; }
+.card-big .sub { font-family: var(--f-body); font-size: 12.5px; color: var(--ink-2); margin-left: 6px; }
+.card-text { margin: 0; color: var(--ink-2); font-size: 13.5px; }
+.row-between { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.disclaimer { font-size: 11.5px; color: var(--ink-3); text-align: center; margin: 2px 0 0; }
+
+.seg { display: flex; gap: 2px; height: 28px; margin-top: 2px; }
+.seg span {
+  flex-basis: 0;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  min-width: 0;
+}
+.seg .a { background: var(--seg-a); color: var(--on-seg-a); }
+.seg .b { background: var(--seg-b); color: var(--on-seg-b); }
+.seg .c { background: var(--seg-c); color: var(--on-seg-c); }
+.seg-legend { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; color: var(--ink-2); }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.key-a { background: var(--seg-a); }
+.key-b { background: var(--seg-b); }
+.key-c { background: var(--seg-c); }
+
+.traits { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 9px; }
+.traits li { display: flex; flex-direction: column; }
+.traits b { font-weight: 600; font-size: 13.5px; }
+.traits span { color: var(--ink-2); font-size: 12.5px; }
+
+.progress { height: 6px; border-radius: 3px; background: var(--celadon-wash); overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--celadon); border-radius: 3px; }
+
+.slots { display: flex; gap: 6px; }
+.slot {
+  font-size: 12px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  color: var(--ink-3);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.slot.on { border-color: var(--celadon); color: var(--ink); }
+.slot.on::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--celadon); }
+.ref { font-size: 12px; color: var(--ink-3); margin: 0; }
+.headline { font-family: var(--f-display); font-size: 1.34rem; line-height: 1.4; margin: 0; text-wrap: balance; }
+.headline.small { font-size: 1.15rem; }
+.index-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.index-block { display: flex; flex-direction: column; gap: 2px; }
+.index-line { display: flex; align-items: baseline; gap: 8px; }
+.index { font-size: 2.5rem; font-weight: 600; line-height: 1; }
+.delta { font-size: 12.5px; color: var(--ink-2); }
+.state { display: flex; flex-direction: column; align-items: flex-end; font-size: 12.5px; }
+.state b { font-weight: 600; }
+
+.map { display: block; width: 100%; height: auto; }
+.map-small { max-width: 210px; margin: 0 auto; }
+.map-note { font-size: 11.5px; color: var(--ink-3); margin: -4px 0 0; text-align: center; }
+.f-skin { fill: var(--face); stroke: var(--face-line); stroke-width: 1.5; }
+.f-line { fill: none; stroke: var(--face-line); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.f-brow { fill: none; stroke: var(--feature); stroke-width: 3.5; stroke-linecap: round; }
+.f-eye { fill: var(--surface); stroke: var(--feature); stroke-width: 1.5; }
+.f-pupil { fill: var(--feature); }
+.z { fill: var(--zone-fill); stroke: var(--celadon); stroke-width: 1.2; }
+.j-gold { fill: var(--gold); stroke: var(--surface); stroke-width: 2; }
+.j-rose { fill: var(--rose); stroke: var(--surface); stroke-width: 2; }
+.j-indigo { fill: var(--indigo); stroke: var(--surface); stroke-width: 2; }
+.y-now { fill: var(--celadon); stroke: var(--surface); stroke-width: 2; }
+.y-next { fill: var(--surface); stroke: var(--celadon); stroke-width: 2; }
+.leader { fill: none; stroke: var(--ink-3); stroke-width: 1; }
+.lab { font-family: var(--f-body); font-size: 16px; font-weight: 500; fill: var(--ink); }
+.lab-sub { font-family: var(--f-body); font-size: 12.5px; fill: var(--ink-3); }
+.map .lab { font-size: 17px; font-weight: 400; }
+.lab-strong { font-weight: 600; }
+.num { font-family: var(--f-body); font-size: 15px; font-weight: 600; fill: var(--ink); }
+
+.domains { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.domains li {
+  display: grid;
+  grid-template-columns: 32px 66px minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+}
+.domains li:first-child { border-top: 0; }
+.d-name { font-weight: 600; }
+.stars { color: var(--celadon); letter-spacing: 1px; font-size: 12px; }
+.stars i { font-style: normal; color: var(--rule); }
+.d-text { color: var(--ink-2); }
+.lucky { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--ink-2); margin-top: 2px; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+.dot-gold { background: var(--gold); }
+
+.tabs { display: inline-flex; background: var(--surface-2); border-radius: 999px; padding: 2px; gap: 2px; font-size: 12px; }
+.tabs span { padding: 1px 10px; border-radius: 999px; color: var(--ink-3); }
+.tabs .on { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--rule); }
+.chart-card { background: var(--surface-2); border-radius: 16px; padding: 12px 10px 6px 12px; display: flex; flex-direction: column; gap: 4px; }
+.chart { position: relative; border-radius: 8px; outline: none; touch-action: pan-y; }
+.chart:focus-visible { box-shadow: 0 0 0 2px var(--celadon); }
+.chart svg { display: block; width: 100%; height: auto; }
+.grid { stroke: var(--rule); stroke-width: 1; }
+.baseline { stroke: var(--face-line); stroke-width: 1; }
+.tick { font-family: var(--f-body); font-size: 11px; fill: var(--ink-3); font-variant-numeric: tabular-nums; }
+.series { fill: none; stroke: var(--celadon); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.series-area { fill: var(--celadon); fill-opacity: 0.1; }
+.mark { fill: var(--celadon); stroke: var(--surface-2); stroke-width: 2; }
+.annot { stroke: var(--ink-3); stroke-width: 1; }
+.annot-label { font-family: var(--f-body); font-size: 11px; fill: var(--ink-2); }
+.end-label { font-family: var(--f-body); font-size: 12px; font-weight: 600; fill: var(--ink); }
+.crosshair { stroke: var(--ink-2); stroke-width: 1; }
+.tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 11.5px;
+  line-height: 1.3;
+  padding: 4px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 10px));
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.tip b { font-size: 13px; }
+.trends { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.trends li { display: grid; grid-template-columns: 16px 34px minmax(0, 1fr); gap: 6px; font-size: 13px; align-items: baseline; }
+.t-arrow { color: var(--ink-2); font-size: 11px; }
+.trends span:last-child { color: var(--ink-2); }
+
+.table-view { font-size: 0.875rem; color: var(--ink-2); }
+.table-view summary { cursor: pointer; color: var(--ink-2); padding: 4px 2px; border-radius: 6px; }
+.table-view summary:focus-visible { outline: 2px solid var(--celadon); outline-offset: 2px; }
+.table-view table { border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; width: 100%; }
+.table-view th, .table-view td { text-align: left; padding: 3px 8px; border-top: 1px solid var(--rule); }
+.table-view td:last-child, .table-view th:last-child { text-align: right; }
+
+.yunnyeon { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.yunnyeon li {
+  position: relative;
+  font-size: 12.5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  display: inline-flex;
+  gap: 4px;
+}
+.yunnyeon li:not(:last-child)::after {
+  content: "→";
+  position: absolute;
+  right: -14px;
+  top: 2px;
+  color: var(--ink-3);
+  font-size: 11px;
+}
+.yunnyeon .age { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.yunnyeon li.now { background: var(--celadon); border-color: var(--celadon); color: var(--surface); }
+.yunnyeon li.now .age { color: var(--surface); }
+.map-legend { display: flex; justify-content: center; gap: 14px; font-size: 11.5px; color: var(--ink-3); margin: -4px 0 0; }
+.mk { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.mk-now { background: var(--celadon); }
+.mk-next { border: 2px solid var(--celadon); }
+.compare { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.compare th, .compare td { padding: 5px 0; border-top: 1px solid var(--rule); }
+.compare thead th { border-top: 0; font-size: 11.5px; color: var(--ink-3); font-weight: 500; }
+.compare th { text-align: left; font-weight: 500; color: var(--ink-2); }
+.compare td { text-align: right; }
+.compare .now { font-weight: 600; color: var(--ink); }
+.quote { margin: 0; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); text-align: center; }
+.quote .hanja-line { font-family: var(--f-hanja); font-size: 15px; letter-spacing: 0.1em; margin: 0 0 4px; color: var(--ink); }
+.quote p { margin: 0; font-size: 12px; color: var(--ink-2); }
+
+/* ── 하루 안에서 ─────────────────────────── */
+.slot-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.slot-card {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.slot-card .slot-name { font-family: var(--f-display); font-size: 1.5rem; margin: 0; line-height: 1.2; }
+.slot-card .slot-time { font-size: 0.85rem; color: var(--celadon); margin: 0; font-weight: 500; }
+.slot-card p { margin: 0; color: var(--ink-2); }
+.slot-card .fine { font-size: 0.85rem; color: var(--ink-3); }
+.gap-tiers { margin-top: 28px; display: flex; flex-direction: column; gap: 12px; }
+.gap-tiers h3 { font-size: 1.25rem; }
+.tier-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 16px; overflow: hidden; }
+.tier-steps li { background: var(--surface); padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tier-steps b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tier-steps span { color: var(--ink-2); font-size: 0.9rem; }
+
+/* ── 무료와 구독 ─────────────────────────── */
+.tier-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 28px; }
+.tier {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.tier-pro { border-color: var(--celadon); }
+.tier-name { font-size: 0.8rem; font-weight: 600; color: var(--celadon); margin: 0; letter-spacing: 0.04em; }
+.tier-headline { font-family: var(--f-display); font-size: 1.3rem; margin: 0; line-height: 1.4; }
+.tier p { margin: 0; color: var(--ink-2); }
+.table-wrap { overflow-x: auto; }
+.features { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.features th, .features td { text-align: left; padding: 12px 10px; border-top: 1px solid var(--rule); vertical-align: top; }
+.features thead th { border-top: 0; font-size: 0.8rem; color: var(--ink-3); font-weight: 500; }
+.features tbody th { font-weight: 500; }
+.features td { color: var(--ink-2); }
+.later {
+  display: inline-block;
+  font-size: 0.72rem;
+  color: var(--ink-3);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 0 7px;
+  margin-left: 4px;
+  vertical-align: 1px;
+  font-weight: 400;
+}
+
+/* ── 원칙 · 남는 것 ─────────────────────── */
+.promise-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 32px; }
+.promise-grid li { display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 1px solid var(--rule); min-width: 0; }
+.promise-grid b { font-weight: 600; }
+.promise-grid span { color: var(--ink-2); font-size: 0.95rem; }
+.owner-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0; }
+.owner-grid div { background: var(--surface); border: 1px solid var(--rule); border-radius: 18px; padding: 22px; min-width: 0; }
+.owner-grid dt { font-weight: 600; margin-bottom: 6px; }
+.owner-grid dd { margin: 0; color: var(--ink-2); }
+.later-line { margin: 28px 0 0; color: var(--ink-2); max-width: 46em; }
+.later-line b { color: var(--ink); font-weight: 600; margin-right: 8px; }
+.foot { font-size: 0.85rem; color: var(--ink-3); border-top: 1px solid var(--rule); padding-top: 20px; max-width: 50em; margin: 0; }
+
+@media (max-width: 900px) {
+  .hero { grid-template-columns: 1fr; gap: 28px; }
+  .layers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stage, .stage-compact { grid-template-columns: 1fr; gap: 28px; }
+  .stage .phone-col { justify-self: center; }
+  .stage-text, .mini-cards { padding-top: 0; }
+  .promise-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tier-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .wrap { gap: 72px; padding-block: 28px 56px; }
+  .slot-grid, .tier-compare, .owner-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .lab-sub { display: none; }
+  .promise-grid { grid-template-columns: 1fr; }
+  .layer { padding: 16px; }
+}
+@media (max-width: 380px) {
+  .layers { grid-template-columns: 1fr; }
+}
+</style>
+
+<main class="wrap" lang="ko">
+
+  <div class="intro">
+    <header class="hero">
+      <div class="hero-text">
+        <p class="eyebrow">기색(<span class="hanja">氣色</span>) · 완성 미리보기</p>
+        <h1>얼굴 기록이 쌓일수록 깊어지는 관상</h1>
+        <p class="lead">매일 아침 10초 셀카로 얼굴빛의 변화를 쌓고, 그 기록으로 오늘의 기색부터 1년 단위의 관상 흐름까지 풀어 주는 앱입니다. 기존 관상 앱은 사진 한 장으로 한 번 보고 끝나지만, 기색은 같은 얼굴을 날짜와 계절에 걸쳐 비교합니다.</p>
+        <p class="note">이 페이지의 화면에 나오는 사람, 수치, 문장은 모두 예시입니다. 결과는 오락 목적이고, 얼굴 사진은 폰 밖으로 나가지 않습니다.</p>
+      </div>
+
+      <figure class="atlas">
+        <svg viewBox="0 70 440 262" role="img" aria-labelledby="atlas-title">
+          <title id="atlas-title">관상도. 관록궁은 이마, 처첩궁은 눈꼬리, 남녀궁은 눈 밑, 노복궁은 턱 양옆, 명궁은 인당, 질액궁은 산근, 재백궁은 준두(코끝)에 있습니다.</title>
+          <path class="f-skin" d="M220 78C278 78 314 120 312 182C310 246 280 300 220 322C160 300 130 246 128 182C126 120 162 78 220 78Z"/>
+          <path class="f-line" d="M128 168C116 170 114 206 130 214"/>
+          <path class="f-line" d="M312 168C324 170 326 206 310 214"/>
+          <path class="f-brow" d="M160 152Q182 140 206 147"/>
+          <path class="f-brow" d="M234 147Q258 140 280 152"/>
+          <path class="f-eye" d="M167 170Q184 160 201 170Q184 178 167 170Z"/>
+          <path class="f-eye" d="M239 170Q256 160 273 170Q256 178 239 170Z"/>
+          <circle class="f-pupil" cx="184" cy="169.5" r="3.6"/>
+          <circle class="f-pupil" cx="256" cy="169.5" r="3.6"/>
+          <path class="f-line" d="M214 172C212 196 207 216 202 229Q220 243 238 229"/>
+          <path class="f-line" d="M190 270Q205 265 220 268Q235 265 250 270"/>
+          <path class="f-line" d="M190 270Q220 287 250 270"/>
+
+          <ellipse class="z" cx="220" cy="112" rx="24" ry="13"/>
+          <circle class="z" cx="220" cy="151" r="8"/>
+          <circle class="z" cx="220" cy="174" r="6"/>
+          <circle class="z" cx="220" cy="231" r="9"/>
+          <circle class="z" cx="154" cy="168" r="6"/>
+          <ellipse class="z" cx="184" cy="185" rx="15" ry="6"/>
+          <circle class="z" cx="190" cy="290" r="8"/>
+
+          <path class="leader" d="M118 99L196 111"/>
+          <path class="leader" d="M118 153L148 167"/>
+          <path class="leader" d="M118 225L170 189"/>
+          <path class="leader" d="M118 283L182 290"/>
+          <path class="leader" d="M322 113L226 145"/>
+          <path class="leader" d="M322 225L225 177"/>
+          <path class="leader" d="M322 263L229 233"/>
+
+          <text class="lab" x="112" y="104" text-anchor="end">관록궁 · 이마</text>
+          <text class="lab-sub" x="112" y="121" text-anchor="end">직장 · 명예</text>
+          <text class="lab" x="112" y="158" text-anchor="end">처첩궁 · 눈꼬리</text>
+          <text class="lab-sub" x="112" y="175" text-anchor="end">연애 · 배우자</text>
+          <text class="lab" x="112" y="230" text-anchor="end">남녀궁 · 눈 밑</text>
+          <text class="lab-sub" x="112" y="247" text-anchor="end">자녀 · 활력</text>
+          <text class="lab" x="112" y="288" text-anchor="end">노복궁 · 턱 양옆</text>
+          <text class="lab-sub" x="112" y="305" text-anchor="end">인간관계</text>
+          <text class="lab" x="328" y="118">명궁 · 인당</text>
+          <text class="lab-sub" x="328" y="135">전체 운</text>
+          <text class="lab" x="328" y="230">질액궁 · 산근</text>
+          <text class="lab-sub" x="328" y="247">컨디션</text>
+          <text class="lab" x="328" y="268">재백궁 · 준두</text>
+          <text class="lab-sub" x="328" y="285">재물</text>
+        </svg>
+        <figcaption>얼굴을 12궁으로 나눠, 부위마다 밝기·붉은기·노란기가 내 평소 얼굴과 얼마나 다른지 봅니다. 그중 명궁, 재백궁, 남녀궁, 질액궁, 관록궁 다섯 곳이 하루 기색 지수의 75%를 정합니다(초기 설계값).</figcaption>
+      </figure>
+    </header>
+
+    <section class="layers" aria-label="결과의 네 층">
+      <div class="layer">
+        <p class="scale">평생</p>
+        <h3>타고난 관상</h3>
+        <p>삼정 비율, 얼굴형, 12궁의 생김새로 보는 나의 바탕</p>
+        <p class="when">첫 촬영부터 · 해마다 갱신</p>
+      </div>
+      <div class="layer">
+        <p class="scale">하루</p>
+        <h3>오늘의 기색</h3>
+        <p>그날의 얼굴빛, 부기, 눈빛을 내 평소 얼굴과 비교</p>
+        <p class="when">하루 1~3회</p>
+      </div>
+      <div class="layer">
+        <p class="scale">주 · 월 · 계절</p>
+        <h3>중기 흐름</h3>
+        <p>쌓인 아침 기록의 추세와 흐름이 바뀐 시점</p>
+        <p class="when">아침 7회 · 4주부터</p>
+      </div>
+      <div class="layer">
+        <p class="scale">1~5년</p>
+        <h3>장기 관상</h3>
+        <p>올해 나이에 해당하는 부위와 1년 추세로 보는 앞날</p>
+        <p class="when">3개월 간이 · 1년 정식</p>
+      </div>
+    </section>
+  </div>
+
+  <section aria-labelledby="stages-title">
+    <div class="section-head">
+      <p class="eyebrow">쌓일수록 열리는 결과</p>
+      <h2 id="stages-title">기록이 늘면 볼 수 있는 것도 늘어납니다</h2>
+      <p>며칠 빠져도 손해는 없습니다. 연속 기록을 강요하지 않고, 쌓인 만큼 열립니다. 아래는 9월 1일에 시작한 가상의 사용자입니다.</p>
+    </div>
+
+    <article class="stage">
+      <div class="stage-text">
+        <p class="stage-when">첫날</p>
+        <h3>타고난 관상</h3>
+        <p>첫 촬영이 끝나면 얼굴형, 삼정 비율, 부위별 생김새로 타고난 바탕을 풀어 줍니다. 생김새는 강점 위주로만 해석하고, 부정적인 성격 판정은 하지 않습니다.</p>
+        <ul class="unlocks">
+          <li>얼굴형 오행과 삼정 비율</li>
+          <li>부위별로 타고난 강점</li>
+          <li>간이 오늘의 기색 (개인 기준선을 만드는 동안)</li>
+        </ul>
+        <p class="aside">눈썹 높이나 입꼬리처럼 표정을 타는 값은 첫 주에 여러 번 찍은 중앙값으로 다듬습니다.</p>
+      </div>
+      <div class="phone-col">
+        <figure class="phone" aria-label="예시 화면: 첫날의 나의 관상">
+          <div class="screen">
+            <div class="island"></div>
+            <div class="appbar"><span class="appbar-title">나의 관상</span><span class="meta">9월 1일 첫 촬영</span></div>
+            <div class="card">
+              <p class="card-eyebrow">얼굴형</p>
+              <p class="card-big">목(<span class="hanja">木</span>)형<span class="sub">보조형 수(<span class="hanja">水</span>)</span></p>
+              <p class="card-text">길고 곧은 얼굴선. 나무처럼 꾸준히 쌓아 가는 일에 강한 상으로 봅니다.</p>
+            </div>
+            <div class="card">
+              <p class="card-eyebrow">삼정 비율</p>
+              <div class="seg" role="img" aria-label="상정 31%, 중정 36%, 하정 33%">
+                <span class="a" style="flex-grow: 31">31%</span><span class="b" style="flex-grow: 36">36%</span><span class="c" style="flex-grow: 33">33%</span>
+              </div>
+              <ul class="seg-legend">
+                <li><i class="key key-a"></i>상정 · 이마</li>
+                <li><i class="key key-b"></i>중정 · 눈썹~코끝</li>
+                <li><i class="key key-c"></i>하정 · 코끝~턱</li>
+              </ul>
+              <p class="card-text">중정이 조금 긴 편이에요. 중년에 힘이 실리는 상으로 봅니다.</p>
+            </div>
+            <div class="card">
+              <p class="card-eyebrow">타고난 강점</p>
+              <ul class="traits">
+                <li><b>미간이 넓은 편</b><span>너그럽고 시야가 넓은 상</span></li>
+                <li><b>콧방울이 단단한 편</b><span>모은 것을 지키는 힘이 있는 상</span></li>
+                <li><b>입꼬리가 수평인 편</b><span>말에 신중해 믿음을 주는 상</span></li>
+              </ul>
+            </div>
+            <div class="card">
+              <div class="row-between"><span class="card-eyebrow">오늘의 기색 · 간이</span><span class="meta">기준선 만드는 중</span></div>
+              <div class="progress" role="img" aria-label="아침 측정 7회 중 1회 완료"><span style="width: 14%"></span></div>
+              <span class="meta">정식 운세까지 아침 측정 6회 남음</span>
+            </div>
+            <p class="disclaimer">생김새는 출발점일 뿐, 얼굴은 사는 대로 바뀝니다.<br>오락 목적의 해석입니다.</p>
+          </div>
+        </figure>
+      </div>
+    </article>
+
+    <article class="stage">
+      <div class="stage-text">
+        <p class="stage-when">아침 측정 7회</p>
+        <h3>오늘의 기색</h3>
+        <p>아침 기록이 7번 쌓이면 내 평소 얼굴, 곧 개인 기준선이 완성되고 정식 운세가 열립니다. 판정은 늘 내 평소 얼굴과의 차이로만 내리기 때문에 피부색에 따른 편향이 생기지 않습니다.</p>
+        <ul class="unlocks">
+          <li>기색 지수 0~100: 지난 측정보다 오르내린 흐름과, 평소 대비 지금의 상태</li>
+          <li>얼굴 기색 지도: 부위마다 황명·홍·적·청·백·암·평 일곱 가지 판정</li>
+          <li>분야별 운(재물·직장·연애·건강·대인), 조언, 행운의 색과 시간</li>
+        </ul>
+        <p class="aside">비교 대상은 앱이 고릅니다. 1~2일 만이면 어제와, 3~14일이면 주간 흐름으로, 15~90일이면 월간 흐름으로 비교하고, 90일이 넘으면 기준선을 새로 만듭니다.</p>
+      </div>
+      <div class="phone-col">
+        <figure class="phone" aria-label="예시 화면: 아침 기색 결과">
+          <div class="screen">
+            <div class="island"></div>
+            <div class="appbar"><span class="appbar-title">오늘</span><span class="meta">9월 9일 (수)</span></div>
+            <div class="slots"><span class="slot on">아침</span><span class="slot">점심</span><span class="slot">저녁</span></div>
+            <p class="ref">진시(<span class="hanja">辰時</span>) 기색 · 어제 아침과 비교</p>
+            <p class="headline">인당이 밝아진 아침, 풀리는 흐름</p>
+            <div class="index-row">
+              <div class="index-block">
+                <span class="meta">기색 지수</span>
+                <div class="index-line"><span class="index">68</span><span class="delta">▲ 6 · 어제 아침보다</span></div>
+              </div>
+              <div class="state"><span class="meta">상태</span><b>평소 수준</b></div>
+            </div>
+            <svg class="map" viewBox="46 72 364 258" role="img" aria-label="얼굴 기색 지도: 인당 황명, 두 눈 밑(누당) 암, 준두 홍, 나머지 평">
+              <path class="f-skin" d="M220 78C278 78 314 120 312 182C310 246 280 300 220 322C160 300 130 246 128 182C126 120 162 78 220 78Z"/>
+              <path class="f-line" d="M128 168C116 170 114 206 130 214"/>
+              <path class="f-line" d="M312 168C324 170 326 206 310 214"/>
+              <path class="f-brow" d="M160 152Q182 140 206 147"/>
+              <path class="f-brow" d="M234 147Q258 140 280 152"/>
+              <path class="f-eye" d="M167 170Q184 160 201 170Q184 178 167 170Z"/>
+              <path class="f-eye" d="M239 170Q256 160 273 170Q256 178 239 170Z"/>
+              <circle class="f-pupil" cx="184" cy="169.5" r="3.6"/>
+              <circle class="f-pupil" cx="256" cy="169.5" r="3.6"/>
+              <path class="f-line" d="M214 172C212 196 207 216 202 229Q220 243 238 229"/>
+              <path class="f-line" d="M190 270Q205 265 220 268Q235 265 250 270"/>
+              <path class="f-line" d="M190 270Q220 287 250 270"/>
+              <circle class="j-gold" cx="220" cy="151" r="9"/>
+              <ellipse class="j-indigo" cx="184" cy="186" rx="15" ry="6"/>
+              <ellipse class="j-indigo" cx="256" cy="186" rx="15" ry="6"/>
+              <circle class="j-rose" cx="220" cy="231" r="9"/>
+              <path class="leader" d="M326 118L226 145"/>
+              <path class="leader" d="M326 236L229 232"/>
+              <path class="leader" d="M114 227L170 190"/>
+              <text class="lab" x="330" y="123">인당 <tspan class="lab-strong">황명</tspan></text>
+              <text class="lab" x="330" y="241">준두 <tspan class="lab-strong">홍</tspan></text>
+              <text class="lab" x="110" y="232" text-anchor="end">누당 <tspan class="lab-strong">암</tspan></text>
+            </svg>
+            <p class="map-note">표시 없는 부위는 평(평소와 같음)</p>
+            <ul class="domains">
+              <li><span class="d-name">재물</span><span class="stars" role="img" aria-label="5점 중 4점">★★★★<i>★</i></span><span class="d-text">코끝에 혈색이 돌아요</span></li>
+              <li><span class="d-name">직장</span><span class="stars" role="img" aria-label="5점 중 4점">★★★★<i>★</i></span><span class="d-text">미뤄 둔 일을 정리하기 좋은 날</span></li>
+              <li><span class="d-name">연애</span><span class="stars" role="img" aria-label="5점 중 3점">★★★<i>★★</i></span><span class="d-text">평소와 같은 흐름</span></li>
+              <li><span class="d-name">건강</span><span class="stars" role="img" aria-label="5점 중 2점">★★<i>★★★</i></span><span class="d-text">눈 밑 피로, 일찍 쉬어 보세요</span></li>
+              <li><span class="d-name">대인</span><span class="stars" role="img" aria-label="5점 중 3점">★★★<i>★★</i></span><span class="d-text">무난한 흐름</span></li>
+            </ul>
+            <div class="card">
+              <p class="card-eyebrow">오늘의 조언</p>
+              <p class="card-text">중요한 일은 오전에 끝내고, 저녁은 가볍게 보내세요.</p>
+              <div class="lucky"><span><i class="dot dot-gold"></i>행운 색 · 황색</span><span>행운 시간 · 사시(9~11시)</span></div>
+            </div>
+            <p class="disclaimer">오락 목적의 해석입니다.</p>
+          </div>
+        </figure>
+      </div>
+    </article>
+
+    <article class="stage">
+      <div class="stage-text">
+        <p class="stage-when">4주 · 아침 12회</p>
+        <h3>월간 리포트와 3개월 전망</h3>
+        <p>매달 1일, 지난달 기색의 추세와 흐름이 바뀐 시점(전환점)을 정리한 리포트가 옵니다. 분야마다 몇 주째 오르거나 내리는지 보여 주고, 내리는 분야에는 회복 방법을 함께 붙입니다.</p>
+        <ul class="unlocks">
+          <li>주·월·년 단위 기색 지수 그래프와 전환점</li>
+          <li>분야별 추세: 몇 주째 상승, 유지, 하강</li>
+          <li>월간 리포트와 앞으로 3개월 전망</li>
+        </ul>
+      </div>
+      <div class="phone-col">
+        <figure class="phone" aria-label="예시 화면: 흐름 탭과 월간 리포트">
+          <div class="screen">
+            <div class="island"></div>
+            <div class="appbar"><span class="appbar-title">흐름</span><span class="tabs" aria-hidden="true"><span>주</span><span class="on">월</span><span>년</span></span></div>
+            <div class="chart-card">
+              <div class="row-between"><span class="card-eyebrow">기색 지수 · 아침 기준</span><span class="meta">9~11월, 주별</span></div>
+              <div class="chart" id="flow-chart" tabindex="0" role="group" aria-label="기색 지수 주별 그래프. 9월 7일 주 54에서 10월 12일 주 44까지 내려갔다가 11월 30일 주 68까지 올랐습니다. 좌우 화살표로 주별 값을 볼 수 있습니다.">
+                <svg viewBox="0 0 260 140" aria-hidden="true">
+                  <line class="grid" x1="26" x2="236" y1="16" y2="16"/>
+                  <line class="grid" x1="26" x2="236" y1="50" y2="50"/>
+                  <line class="grid" x1="26" x2="236" y1="84" y2="84"/>
+                  <line class="baseline" x1="26" x2="236" y1="118" y2="118"/>
+                  <text class="tick" x="20" y="20" text-anchor="end">70</text>
+                  <text class="tick" x="20" y="54" text-anchor="end">60</text>
+                  <text class="tick" x="20" y="88" text-anchor="end">50</text>
+                  <text class="tick" x="20" y="122" text-anchor="end">40</text>
+                  <text class="tick" x="26" y="134" text-anchor="middle">9월</text>
+                  <text class="tick" x="96" y="134" text-anchor="middle">10월</text>
+                  <text class="tick" x="166" y="134" text-anchor="middle">11월</text>
+                  <path class="series-area" d="M26 70.4L43.5 60.2L61 77.2L78.5 87.4L96 97.6L113.5 104.4L131 84L148.5 67L166 53.4L183.5 39.8L201 46.6L218.5 29.6L236 22.8L236 118L26 118Z"/>
+                  <line class="annot" x1="113.5" x2="113.5" y1="15" y2="98"/>
+                  <text class="annot-label" x="113.5" y="10" text-anchor="middle">전환점 10/12</text>
+                  <path class="series" d="M26 70.4L43.5 60.2L61 77.2L78.5 87.4L96 97.6L113.5 104.4L131 84L148.5 67L166 53.4L183.5 39.8L201 46.6L218.5 29.6L236 22.8"/>
+                  <circle class="mark" cx="113.5" cy="104.4" r="4"/>
+                  <circle class="mark" cx="236" cy="22.8" r="4"/>
+                  <text class="end-label" x="243" y="27">68</text>
+                  <line class="crosshair" x1="0" x2="0" y1="16" y2="118" opacity="0"/>
+                  <rect x="0" y="0" width="260" height="140" fill="transparent"/>
+                </svg>
+                <div class="tip" hidden aria-live="polite"><b></b><span></span></div>
+              </div>
+            </div>
+            <ul class="trends">
+              <li><span class="t-arrow" aria-hidden="true">▲</span><b>재물</b><span>6주째 상승</span></li>
+              <li><span class="t-arrow" aria-hidden="true">━</span><b>직장</b><span>유지</span></li>
+              <li><span class="t-arrow" aria-hidden="true">▼</span><b>건강</b><span>3주째 하강 · 잠을 30분 늘려 보세요</span></li>
+            </ul>
+            <div class="card">
+              <p class="card-eyebrow">11월 월간 리포트 · 12월 1일 도착</p>
+              <p class="headline small">바닥을 지나 7주째 오르는 흐름</p>
+              <p class="card-text">10월 12일 주에 가장 낮았다가 꾸준히 올라왔어요. 특히 코(재백궁)가 맑아지는 중이라, 지금 흐름이면 연말까지 재물운이 이어지는 편으로 봅니다. 눈 밑 피로만 챙기면 됩니다.</p>
+            </div>
+            <p class="disclaimer">오락 목적의 해석입니다.</p>
+          </div>
+        </figure>
+        <details class="table-view">
+          <summary>그래프 수치 보기</summary>
+          <table>
+            <thead><tr><th>주 (시작일)</th><th>기색 지수</th></tr></thead>
+            <tbody>
+              <tr><td>9/7</td><td>54</td></tr>
+              <tr><td>9/14</td><td>57</td></tr>
+              <tr><td>9/21</td><td>52</td></tr>
+              <tr><td>9/28</td><td>49</td></tr>
+              <tr><td>10/5</td><td>46</td></tr>
+              <tr><td>10/12 (전환점)</td><td>44</td></tr>
+              <tr><td>10/19</td><td>50</td></tr>
+              <tr><td>10/26</td><td>55</td></tr>
+              <tr><td>11/2</td><td>59</td></tr>
+              <tr><td>11/9</td><td>63</td></tr>
+              <tr><td>11/16</td><td>61</td></tr>
+              <tr><td>11/23</td><td>66</td></tr>
+              <tr><td>11/30</td><td>68</td></tr>
+            </tbody>
+          </table>
+        </details>
+      </div>
+    </article>
+
+    <article class="stage stage-compact">
+      <div class="stage-text">
+        <p class="stage-when">3개월</p>
+        <h3>계절 리포트와 내 얼굴의 하루 패턴</h3>
+        <p>석 달이 쌓이면 계절 단위의 흐름이 보이고, 내 얼굴이 하루 중 어떻게 변하는지도 알 수 있습니다. 그만큼 판정이 나에게 맞춰집니다.</p>
+      </div>
+      <div class="mini-cards">
+        <div class="mini">
+          <p class="mini-title">계절 리포트</p>
+          <p>입춘·입하·입추·입동마다 지난 석 달의 흐름을 정리합니다.</p>
+        </div>
+        <div class="mini">
+          <p class="mini-title">내 시간대 보정</p>
+          <p>아침에 유난히 붓는 편이라면 그만큼은 감안하고 판정합니다. 처음엔 여러 사람의 평균값으로 시작해 점점 내 값으로 바뀝니다.</p>
+        </div>
+        <div class="mini">
+          <p class="mini-title">간이 연간 관상</p>
+          <p>1년이 되기 전에 올해의 유년 부위와 지금까지의 추세를 미리 봅니다.</p>
+        </div>
+      </div>
+    </article>
+
+    <article class="stage">
+      <div class="stage-text">
+        <p class="stage-when">1년</p>
+        <h3>연간 관상 리포트</h3>
+        <p>전통 관상의 유년운기는 나이마다 보는 부위가 정해져 있습니다. 올해 나이의 부위와 앞으로 3~5년의 부위를 찾고, 그 부위들의 1년 기색 추세로 앞날을 풉니다. 리포트는 늘 지금 할 수 있는 조언으로 끝납니다.</p>
+        <ul class="unlocks">
+          <li>올해와 앞으로 3~5년의 유년 부위</li>
+          <li>1년 추세와 향후 전망</li>
+          <li>1년 전과 지금 비교 (사진 비교는 폰 안에서만)</li>
+        </ul>
+        <p class="aside">생일, 입춘, 설날 중 언제 보낼지와 세는 나이·만 나이 중 무엇을 쓸지는 아직 정하지 않았습니다.</p>
+      </div>
+      <div class="phone-col">
+        <figure class="phone" aria-label="예시 화면: 연간 관상 리포트">
+          <div class="screen">
+            <div class="island"></div>
+            <div class="appbar"><span class="appbar-title">나의 관상</span><span class="meta">생일 리포트</span></div>
+            <p class="card-eyebrow">2027 연간 관상 · 44세</p>
+            <p class="headline">코로 이어지는 5년, 재물의 바탕을 다질 때</p>
+            <ol class="yunnyeon" aria-label="유년 부위 순서">
+              <li class="now">연상<span class="age">44 · 올해</span></li>
+              <li>수상<span class="age">45</span></li>
+              <li>관골<span class="age">46~47</span></li>
+              <li>준두<span class="age">48</span></li>
+            </ol>
+            <svg class="map map-small" viewBox="112 72 216 258" role="img" aria-label="유년 부위 지도: 올해는 콧대 중간의 연상(44세), 이어서 수상(45세), 양쪽 관골(46~47세), 준두(48세)">
+              <path class="f-skin" d="M220 78C278 78 314 120 312 182C310 246 280 300 220 322C160 300 130 246 128 182C126 120 162 78 220 78Z"/>
+              <path class="f-line" d="M128 168C116 170 114 206 130 214"/>
+              <path class="f-line" d="M312 168C324 170 326 206 310 214"/>
+              <path class="f-brow" d="M160 152Q182 140 206 147"/>
+              <path class="f-brow" d="M234 147Q258 140 280 152"/>
+              <path class="f-eye" d="M167 170Q184 160 201 170Q184 178 167 170Z"/>
+              <path class="f-eye" d="M239 170Q256 160 273 170Q256 178 239 170Z"/>
+              <circle class="f-pupil" cx="184" cy="169.5" r="3.6"/>
+              <circle class="f-pupil" cx="256" cy="169.5" r="3.6"/>
+              <path class="f-line" d="M214 172C212 196 207 216 202 229Q220 243 238 229"/>
+              <path class="f-line" d="M190 270Q205 265 220 268Q235 265 250 270"/>
+              <path class="f-line" d="M190 270Q220 287 250 270"/>
+              <ellipse class="y-next" cx="162" cy="214" rx="14" ry="10"/>
+              <ellipse class="y-next" cx="278" cy="214" rx="14" ry="10"/>
+              <circle class="y-next" cx="220" cy="231" r="7"/>
+              <circle class="y-next" cx="218" cy="211" r="5.5"/>
+              <circle class="y-now" cx="219" cy="195" r="5.5"/>
+              <text class="num" x="229" y="200">44</text>
+              <text class="num" x="228" y="216">45</text>
+              <text class="num" x="162" y="241" text-anchor="middle">46~47</text>
+              <text class="num" x="278" y="241" text-anchor="middle">46~47</text>
+              <text class="num" x="220" y="258" text-anchor="middle">48</text>
+            </svg>
+            <p class="map-legend"><span><i class="mk mk-now"></i>올해</span><span><i class="mk mk-next"></i>앞으로</span></p>
+            <div class="card">
+              <p class="card-eyebrow">1년 추세</p>
+              <p class="card-text">코 부위 기색이 석 달째 꾸준히 밝아지고 있어요.</p>
+              <p class="card-eyebrow">앞으로 3~5년</p>
+              <p class="card-text">관골과 준두로 이어지는 시기예요. 지금의 생활 리듬을 지키면 재물 흐름이 단단해지는 편으로 봅니다.</p>
+            </div>
+            <div class="card">
+              <table class="compare">
+                <caption class="card-eyebrow" style="text-align: left; padding-bottom: 4px;">1년 전과 지금 · 부위별 기색 지수</caption>
+                <thead><tr><th scope="col">부위</th><th scope="col" style="text-align: right;">1년 전</th><th scope="col" style="text-align: right;">지금</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">명궁 · 인당</th><td>61</td><td class="now">70</td></tr>
+                  <tr><th scope="row">남녀궁 · 눈 밑</th><td>48</td><td class="now">57</td></tr>
+                  <tr><th scope="row">재백궁 · 준두</th><td>55</td><td class="now">66</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <blockquote class="quote">
+              <p class="hanja-line" lang="zh-Hant">相好不如身好 身好不如心好</p>
+              <p>얼굴 좋음은 몸 좋음만 못하고, 몸 좋음은 마음 좋음만 못하다</p>
+            </blockquote>
+            <p class="disclaimer">오락 목적의 해석입니다.</p>
+          </div>
+        </figure>
+      </div>
+    </article>
+  </section>
+
+  <section aria-labelledby="day-title">
+    <div class="section-head">
+      <p class="eyebrow">하루 안에서</p>
+      <h2 id="day-title">아침이 기준, 점심과 저녁은 덤</h2>
+      <p>얼굴은 하루 중에도 달라집니다. 아침엔 붓고, 저녁엔 다크서클이 늘죠. 그래서 시간대를 내 기상 시각 기준으로 나누고, 시간대마다 원래 생기는 변화는 빼고 판정합니다.</p>
+    </div>
+    <div class="slot-grid">
+      <div class="slot-card">
+        <p class="slot-name">아침</p>
+        <p class="slot-time">기상 1시간 전 ~ 4시간 뒤 · 묘·진·사시</p>
+        <p>하루의 기준 측정입니다. 장기 흐름의 주재료가 되고, 오늘의 운세를 봅니다.</p>
+        <p class="fine">세안 후, 화장 전에 찍기를 권합니다. 『황제내경』도 진찰은 이른 아침(평단)에 하라고 했습니다.</p>
+      </div>
+      <div class="slot-card">
+        <p class="slot-name">점심</p>
+        <p class="slot-time">기상 4~9시간 뒤 · 오·미·신시</p>
+        <p>아침과 비교해 오후 흐름을 봅니다. 하루 중간 점검입니다.</p>
+      </div>
+      <div class="slot-card">
+        <p class="slot-name">저녁</p>
+        <p class="slot-time">그 이후 · 유·술·해시</p>
+        <p>"아침보다 기색이 가라앉았네요, 고단한 하루였죠" 같은 회고와 내일 미리보기. 10초 체크인으로 오늘 하루 별점을 남깁니다.</p>
+      </div>
+    </div>
+    <div class="gap-tiers">
+      <h3>오랜만에 찍어도 괜찮습니다</h3>
+      <ol class="tier-steps">
+        <li><b>1~2일 만</b><span>어제와 비교한 일간 운세</span></li>
+        <li><b>3~14일 만</b><span>그사이의 주간 흐름</span></li>
+        <li><b>15~90일 만</b><span>달 단위의 월간 흐름</span></li>
+        <li><b>90일 넘게</b><span>기준선을 새로 만들고, 그동안의 장기 변화를 정리</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section aria-labelledby="tier-title">
+    <div class="section-head">
+      <p class="eyebrow">무료와 구독</p>
+      <h2 id="tier-title">판정은 같고, 문장의 깊이가 다릅니다</h2>
+      <p>기색 판정은 무료든 구독이든 폰에서 똑같이 계산합니다. 측정과 기록은 늘 무료입니다. 같은 아침을 두 등급으로 쓰면 이렇게 달라집니다.</p>
+    </div>
+    <div class="tier-compare">
+      <div class="tier">
+        <p class="tier-name">무료 · 템플릿 문장</p>
+        <p class="tier-headline">인당이 밝아졌어요</p>
+        <p>막혔던 일이 풀리는 흐름이에요. 눈 밑이 조금 어두우니 오늘은 일찍 쉬어 보세요.</p>
+      </div>
+      <div class="tier tier-pro">
+        <p class="tier-name">구독 · 클라우드 AI 문장</p>
+        <p class="tier-headline">인당이 밝아진 아침, 풀리는 흐름</p>
+        <p>어제 아침보다 미간이 맑아지고 붉은기가 가라앉았어요. 명궁이 밝아지는 날은 미뤄 둔 일을 정리하기 좋은 흐름으로 봅니다. 코끝에도 혈색이 돌아 작은 기쁜 소식을 기대해 볼 만해요. 다만 눈 밑이 평소보다 어두워 피로가 쌓인 신호가 보이니, 중요한 일은 오전에 끝내고 저녁은 가볍게 보내세요.</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="features">
+        <thead><tr><th scope="col">기능</th><th scope="col">무료</th><th scope="col">구독</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">측정, 기록, 흐름 그래프</th><td>포함</td><td>포함</td></tr>
+          <tr><th scope="row">타고난 관상</th><td>요약</td><td>상세</td></tr>
+          <tr><th scope="row">오늘의 기색 문장</th><td>템플릿, 폰 내장 AI</td><td>클라우드 AI</td></tr>
+          <tr><th scope="row">주간·월간·연간 리포트</th><td>요약</td><td>전체</td></tr>
+          <tr><th scope="row">AI 관상 질문하기<span class="later">나중에</span></th><td>없음</td><td>월 20회</td></tr>
+          <tr><th scope="row">내 AI 키 연결<span class="later">나중에</span></th><td>없음</td><td>구독자 추가 기능, 질문 무제한</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="promise-title">
+    <div class="section-head">
+      <p class="eyebrow">모든 결과에 적용되는 원칙</p>
+      <h2 id="promise-title">운명을 단정하지 않습니다</h2>
+    </div>
+    <ul class="promise-grid">
+      <li><b>흐름과 조언으로 말합니다</b><span>"~할 것이다" 대신 "~하는 흐름", "~해 보세요"로 씁니다.</span></li>
+      <li><b>나쁜 기색엔 회복법을 붙입니다</b><span>수면, 휴식, 말조심처럼 오늘 할 수 있는 일과 함께 전합니다.</span></li>
+      <li><b>생김새는 강점으로만 풉니다</b><span>고정된 생김새로 성격을 나쁘게 판정하지 않습니다.</span></li>
+      <li><b>건강은 컨디션까지만</b><span>피로와 컨디션만 말하고, 질병은 언급하지 않습니다.</span></li>
+      <li><b>내 평소 얼굴과만 비교합니다</b><span>절대 피부색으로 판단하지 않아 피부색에 따른 편향이 없습니다.</span></li>
+      <li><b>사진은 폰 밖으로 나가지 않습니다</b><span>AI에는 사진 없이 판정 수치만 보냅니다. 모든 결과 화면에 오락 목적임을 표시합니다.</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="owner-title">
+    <div class="section-head">
+      <p class="eyebrow">만드는 쪽에서 보면</p>
+      <h2 id="owner-title">완성되면 갖게 되는 것</h2>
+    </div>
+    <dl class="owner-grid">
+      <div><dt>두 스토어의 앱</dt><dd>안드로이드와 아이폰 앱을 Flutter 코드 하나로 냅니다.</dd></div>
+      <div><dt>구독 하나로 단순한 수익 구조</dt><dd>예를 들어 월 4,900원. 구독자 1명의 AI 비용은 모델에 따라 월 약 40원(Haiku 5.5)에서 1,670원(Opus 5.5)이라, 스토어 수수료를 떼고도 어느 모델이든 수익이 남습니다.</dd></div>
+      <div><dt>사진 없는 시계열 데이터</dt><dd>지표, 상황, 체크인 결과가 쌓입니다. 동의한 사용자의 익명 집계로 시간대·계절 기본값과 기기별 색 보정을 다듬고, "오늘의 전국 기색" 같은 콘텐츠도 만들 수 있습니다.</dd></div>
+      <div><dt>쓸수록 떠나기 어려운 구조</dt><dd>기록이 쌓일수록 해석이 정교해지고, 쌓인 기록 자체가 계속 쓰게 만드는 이유가 됩니다.</dd></div>
+    </dl>
+    <p class="later-line"><b>그다음에 더할 것</b>AI 관상 질문하기, 내 AI 키 연결, 홈 화면 위젯, 얼굴이 나오지 않는 공유 카드, 사주 결합(선택)</p>
+  </section>
+
+  <p class="foot">이 페이지의 화면은 설계서(DESIGN.md v0.2)를 바탕으로 만든 예시입니다. 사람, 수치, 문장은 모두 가상입니다. 실제로 어떤 부위와 지표를 쓸지는 진행 중인 Phase 0 측정 검증 결과에 따라 달라질 수 있습니다.</p>
+</main>
+
+<script>
+(function () {
+  var chart = document.getElementById('flow-chart');
+  if (!chart) return;
+  var svg = chart.querySelector('svg');
+  var cross = chart.querySelector('.crosshair');
+  var tip = chart.querySelector('.tip');
+  var tipValue = tip.querySelector('b');
+  var tipLabel = tip.querySelector('span');
+  var weeks = ['9/7', '9/14', '9/21', '9/28', '10/5', '10/12', '10/19', '10/26', '11/2', '11/9', '11/16', '11/23', '11/30'];
+  var vals = [54, 57, 52, 49, 46, 44, 50, 55, 59, 63, 61, 66, 68];
+  var VW = 260, VH = 140, X0 = 26, DX = 17.5;
+  var idx = -1;
+
+  function yOf(v) { return 118 - (v - 40) * 3.4; }
+
+  function show(i) {
+    idx = Math.max(0, Math.min(vals.length - 1, i));
+    var x = X0 + DX * idx;
+    var y = yOf(vals[idx]);
+    cross.setAttribute('x1', x);
+    cross.setAttribute('x2', x);
+    cross.setAttribute('opacity', '1');
+    var r = svg.getBoundingClientRect();
+    var c = chart.getBoundingClientRect();
+    tip.style.left = (r.left - c.left + (x / VW) * r.width) + 'px';
+    tip.style.top = (r.top - c.top + (y / VH) * r.height) + 'px';
+    tipValue.textContent = String(vals[idx]);
+    tipLabel.textContent = weeks[idx] + ' 주' + (idx === 5 ? ' · 전환점' : '');
+    tip.hidden = false;
+  }
+
+  function hide() {
+    tip.hidden = true;
+    cross.setAttribute('opacity', '0');
+    idx = -1;
+  }
+
+  svg.addEventListener('pointermove', function (e) {
+    var r = svg.getBoundingClientRect();
+    if (!r.width) return;
+    var vx = ((e.clientX - r.left) / r.width) * VW;
+    show(Math.round((vx - X0) / DX));
+  });
+  svg.addEventListener('pointerleave', hide);
+  chart.addEventListener('focus', function () { show(vals.length - 1); });
+  chart.addEventListener('blur', hide);
+  chart.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft') { show((idx < 0 ? vals.length : idx) - 1); e.preventDefault(); }
+    else if (e.key === 'ArrowRight') { show(idx < 0 ? 0 : idx + 1); e.preventDefault(); }
+    else if (e.key === 'Escape') { hide(); }
+  });
+})();
+</script>
+
+</body></html>

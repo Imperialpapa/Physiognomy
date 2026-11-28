@@ -1,0 +1,18 @@
+# OS · 편집기
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+*.iml
+
+# 폰에서 꺼낸 측정 기록과 얼굴 사진은 저장소에 올리지 않는다
+gisaek_p0/
+*.jsonl
+crops/
+gisaek_readings_*.csv
+gisaek_dataset_*.csv
+
+# 서명 키
+*.jks
+*.keystore
+key.properties
