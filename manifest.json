@@ -1,5 +1,6 @@
 {
     "name": "기색",
+    "lang": "ko",
     "short_name": "기색",
     "start_url": ".",
     "display": "standalone",
