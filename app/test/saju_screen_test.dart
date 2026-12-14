@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gisaek/core/reading_store.dart';
 import 'package:gisaek/features/home/home_screen.dart';
+import 'package:gisaek/features/home/home_shortcut.dart';
 import 'package:gisaek/features/physiognomy/innate.dart';
 import 'package:gisaek/features/physiognomy/innate_screen.dart';
 import 'package:gisaek/features/saju/ganji.dart';
@@ -47,6 +48,9 @@ void usePhone(WidgetTester tester) {
 
 Finder get page => find.byType(Scrollable).first;
 
+/// 풀이 맨 위에서 "대가의 다른 관점"으로 내려가는 들머리.
+Finder get teaser => find.text('대가의 다른 관점 바로 보기');
+
 Future<void> scrollTo(WidgetTester tester, Finder finder) async {
   await tester.scrollUntilVisible(
     finder,
@@ -80,6 +84,35 @@ Widget sajuScreen(
     now: fixedNow,
   ),
 );
+
+/// 브라우저 노릇을 하는 가짜 바로가기.
+class FakeShortcut implements HomeShortcut {
+  FakeShortcut({
+    this.standalone = false,
+    this.canPrompt = false,
+    this.accept = true,
+    this.browser = ShortcutBrowser.chrome,
+  });
+
+  @override
+  bool standalone;
+  @override
+  bool canPrompt;
+  bool accept;
+  @override
+  ShortcutBrowser browser;
+  int prompts = 0;
+
+  @override
+  bool get supported => true;
+
+  @override
+  Future<bool> prompt() async {
+    prompts++;
+    canPrompt = false;
+    return accept;
+  }
+}
 
 void main() {
   testWidgets('생년월일을 넣으면 저장되고 풀이가 열린다', (tester) async {
@@ -280,10 +313,27 @@ void main() {
       await scrollThrough(tester, 1);
       expect(find.text('충'), findsWidgets);
       // 일간 戊(토)에게 보탬이 되는 수(水)를 얼굴형(수형)이 지녔다
+      // 잘 맞는 배우자와 나의 낙
+      final chart = computeSaju(born2000)!;
+      await scrollTo(tester, find.textContaining('잘 맞는 배우자'));
+      for (final m in matchPoints(chart)) {
+        await scrollTo(tester, find.text(m.title));
+        expect(find.text(m.text), findsOneWidget);
+      }
+      await scrollTo(tester, find.text(kMatchNote));
+      await scrollTo(tester, find.textContaining('나의 낙'));
+      await scrollTo(tester, find.text(joyRoot(chart)));
+      await scrollTo(tester, find.text('오늘의 낙'));
+      expect(find.text('서랍 한 칸 정리하고 뿌듯해하기'), findsOneWidget);
       await scrollTo(tester, find.text('얼굴이 사주를 채워 주는 상'));
-      // 맨 아래: 대가의 다른 관점 (긍정적인 면과 부정적인 면)
-      final view = masterView(computeSaju(born2000)!);
-      await scrollTo(tester, find.textContaining('대가의 다른 관점'));
+      // 맨 아래: 대가의 다른 관점 (세 가지 눈, 긍정적인 면과 부정적인 면)
+      final view = masterView(chart);
+      await scrollTo(tester, find.text('대가의 다른 관점'));
+      for (final l in lensesOf(chart)) {
+        await scrollTo(tester, find.text(l.headline));
+        expect(find.text(l.text), findsOneWidget);
+      }
+      await scrollTo(tester, find.text(lensVerdict(chart)));
       await scrollTo(tester, find.text('긍정적인 면'));
       await scrollTo(tester, find.text(view.bright.last.point));
       await scrollTo(tester, find.text('부정적인 면'));
@@ -296,6 +346,49 @@ void main() {
       expect(find.textContaining('11:30 (동경 127.5도 지역시)'), findsOneWidget);
       await scrollThrough(tester, 6);
       expect(find.textContaining('오락용 풀이'), findsOneWidget);
+    });
+
+    testWidgets('맨 위의 들머리를 누르면 대가의 다른 관점으로 내려간다', (tester) async {
+      usePhone(tester);
+      await tester.pumpWidget(sajuScreen(born2000));
+      await pumpFor(tester);
+      // 맨 위에는 오늘의 운세와 오늘의 낙, 그리고 들머리가 있다
+      expect(find.text('오늘의 운세'), findsOneWidget);
+      expect(find.textContaining('서랍 한 칸 정리하고'), findsOneWidget);
+      expect(find.text('대가의 다른 관점'), findsNothing);
+      // 글자를 키운 작은 화면에서는 들머리가 첫 화면 바로 아래에 걸린다
+      await scrollTo(tester, teaser);
+      await tester.ensureVisible(teaser);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(teaser);
+      await pumpFor(tester, 6000);
+      expect(tester.takeException(), isNull);
+      final heading = find.text('대가의 다른 관점');
+      expect(heading, findsOneWidget);
+      final top = tester.getTopLeft(heading).dy;
+      expect(top, greaterThan(0));
+      expect(top, lessThan(300));
+      expect(find.text('오늘의 운세'), findsNothing);
+    });
+
+    testWidgets('움직임을 줄인 화면에서도 들머리가 대가의 다른 관점으로 데려간다', (tester) async {
+      usePhone(tester);
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpWidget(sajuScreen(born2000));
+      await tester.pumpAndSettle();
+      await scrollTo(tester, teaser);
+      await tester.ensureVisible(teaser);
+      await tester.pumpAndSettle();
+      await tester.tap(teaser);
+      await pumpFor(tester, 3000);
+      expect(tester.takeException(), isNull);
+      final heading = find.text('대가의 다른 관점');
+      expect(heading, findsOneWidget);
+      expect(tester.getTopLeft(heading).dy, lessThan(300));
     });
 
     testWidgets('시각·성별을 모르고 얼굴 측정이 없는 곳(웹)', (tester) async {
@@ -392,6 +485,76 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('나의 사주, 큰 산의 기운'), findsOneWidget);
       expect(find.textContaining('오늘은 '), findsOneWidget);
+    });
+
+    testWidgets('웹: 바로가기 만들기는 브라우저의 설치 창을 띄운다', (tester) async {
+      usePhone(tester);
+      final shortcut = FakeShortcut(canPrompt: true);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HomeScreen(
+            measurement: false,
+            sajuStore: MemorySajuProfileStore(born2000),
+            shortcut: shortcut,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('홈 화면에 바로가기 만들기'));
+      await tester.pumpAndSettle();
+      expect(shortcut.prompts, 1);
+      expect(find.text('홈 화면에 바로가기를 만들었어요.'), findsOneWidget);
+      // 만들고 나면 다시 권하지 않는다
+      expect(find.text('홈 화면에 바로가기 만들기'), findsNothing);
+    });
+
+    testWidgets('웹: 설치 창이 없는 브라우저에서는 만드는 순서를 알려 준다', (tester) async {
+      usePhone(tester);
+      for (final browser in ShortcutBrowser.values) {
+        final shortcut = FakeShortcut(browser: browser);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: HomeScreen(
+              key: ValueKey(browser),
+              measurement: false,
+              sajuStore: MemorySajuProfileStore(),
+              shortcut: shortcut,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('홈 화면에 바로가기 만들기'));
+        await tester.pumpAndSettle();
+        expect(shortcut.prompts, 0);
+        for (final step in shortcutSteps(browser)) {
+          expect(find.text(step), findsOneWidget);
+        }
+        expect(
+          find.textContaining('생년월일을 한 번 더'),
+          browser == ShortcutBrowser.iphone ? findsOneWidget : findsNothing,
+        );
+        // 다음 브라우저를 보기 전에 안내를 닫는다
+        Navigator.of(
+          tester.element(find.text(shortcutSteps(browser).first)),
+        ).pop();
+        await tester.pumpAndSettle();
+      }
+    });
+
+    testWidgets('웹: 바로가기로 연 화면과 폰 앱에서는 권하지 않는다', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HomeScreen(
+            measurement: false,
+            sajuStore: MemorySajuProfileStore(),
+            shortcut: FakeShortcut(standalone: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('홈 화면에 바로가기 만들기'), findsNothing);
+      expect(find.text('휴대폰 앱으로 준비 중…'), findsOneWidget);
+      expect(createHomeShortcut().supported, isFalse); // 웹이 아닌 곳
     });
 
     testWidgets('폰: 측정 버튼과 함께 사주 들머리가 있다', (tester) async {
@@ -530,6 +693,133 @@ void main() {
         combo.title,
         metal.helpful == Ohaeng.earth ? '얼굴이 사주를 채워 주는 상' : '얼굴이 나를 북돋우는 상',
       );
+    });
+
+    test('세 가지 눈: 억부·조후·격국을 나란히 읽는다', () {
+      final c = computeSaju(born2000)!; // 己卯 丙子 戊午 戊午
+      final lenses = lensesOf(c);
+      expect(lenses.map((l) => l.name), ['억부', '조후', '격국']);
+      expect(lenses[0].headline, '신강, 보탬은 수(水)');
+      expect(lenses[1].headline, '겨울에 태어나 화(火)가 반가움');
+      expect(lenses[1].text, endsWith('사주 안에 이미 그 기운이 있어요.'));
+      expect(lenses[2].headline, '정재격');
+      expect(lenses[2].text, endsWith('월지 자(子)의 본기 癸(정재)로 잡았어요.'));
+      // 조후가 찾는 화는 이미 있으니 억부의 수를 중심으로 본다
+      expect(lensVerdict(c), startsWith('조후가 찾는 화(火)는 이미 사주 안에 있어요.'));
+
+      // 겨울인데 화가 없으면 채우는 법을 함께 알린다
+      final cold = computeSaju(
+        const SajuProfile(year: 1960, month: 12, day: 21, minuteOfDay: 60),
+      )!;
+      final coldLenses = lensesOf(cold);
+      expect(coldLenses[1].text, contains('글자로는 드러나 있지 않아요'));
+      expect(coldLenses[1].text, endsWith(elementTips[Ohaeng.fire]!));
+      expect(coldLenses[2].headline, '건록격');
+      expect(coldLenses[2].text, endsWith('월지 자(子)는 일간 계(癸)의 건록 자리라 이렇게 불러요.'));
+
+      // 어떤 사주든 세 눈과 맺음말이 빠지지 않는다
+      final verdicts = <String>{};
+      for (var y = 1950; y <= 2020; y += 3) {
+        for (final m in [1, 4, 7, 10]) {
+          final chart = computeSaju(
+            SajuProfile(
+              year: y,
+              month: m,
+              day: 5 + y % 20,
+              minuteOfDay: 60 * (y % 24),
+            ),
+          )!;
+          final three = lensesOf(chart);
+          expect(three, hasLength(3));
+          for (final l in three) {
+            expect(l.headline, isNotEmpty);
+            expect(l.text, isNot(contains('null')), reason: l.text);
+            expect(l.text, endsWith('요.'), reason: l.text);
+          }
+          final verdict = lensVerdict(chart);
+          expect(verdict, endsWith('요.'));
+          verdicts.add(verdict.substring(0, 4));
+        }
+      }
+      // 계절 부담 없음 · 같은 곳 · 이미 있음 · 갈림 네 가지가 모두 나온다
+      expect(verdicts, hasLength(4));
+    });
+
+    test('잘 맞는 배우자: 내 사주만으로 네 가지를 읽고, 안 맞는 사람은 말하지 않는다', () {
+      final c = computeSaju(born2000)!; // 己卯 丙子 戊午 戊午, 보탬은 수
+      final points = matchPoints(c);
+      expect(points.map((p) => p.glyph), ['午', '水', '癸', '卯']);
+      expect(points[0].title, '배우자 자리, 정인');
+      expect(points[0].text, startsWith('일지 오(午)는 배우자가 앉는 자리로 봐요.'));
+      expect(points[1].text, contains('일간이 壬·癸인 사람'));
+      expect(points[2].text, startsWith('내 일간 무(戊)와 계(癸)는 천간합이에요.'));
+      expect(
+        points[3].text,
+        '토끼띠(입춘 기준)인 나는 양띠·돼지띠와 삼합, 개띠와 육합이라 어울림이 좋다고 봐요.',
+      );
+
+      const banned = ['이혼', '사별', '헤어', '안 맞', '맞지 않', '나쁜', '흉', '피하'];
+      for (var y = 1950; y <= 2020; y += 3) {
+        for (final m in [2, 5, 8, 11]) {
+          final chart = computeSaju(
+            SajuProfile(year: y, month: m, day: 10 + y % 15),
+          )!;
+          final four = matchPoints(chart);
+          expect(four, hasLength(4));
+          for (final p in four) {
+            expect(p.text, isNot(contains('null')), reason: p.text);
+            for (final word in banned) {
+              expect(p.text, isNot(contains(word)), reason: p.text);
+            }
+          }
+          // 일간의 합: 甲己 乙庚 丙辛 丁壬 戊癸
+          const pairs = {
+            '甲': '己', '乙': '庚', '丙': '辛', '丁': '壬', '戊': '癸', //
+            '己': '甲', '庚': '乙', '辛': '丙', '壬': '丁', '癸': '戊',
+          };
+          expect(four[2].glyph, pairs[chart.dayMaster.hanja]);
+        }
+      }
+      // 띠의 육합: 子丑 寅亥 卯戌 辰酉 巳申 午未
+      const six = {
+        '쥐': '소', '소': '쥐', '호랑이': '돼지', '돼지': '호랑이', //
+        '토끼': '개', '개': '토끼', '용': '닭', '닭': '용',
+        '뱀': '원숭이', '원숭이': '뱀', '말': '양', '양': '말',
+      };
+      for (var y = 1984; y < 1996; y++) {
+        final chart = computeSaju(SajuProfile(year: y, month: 6, day: 15))!;
+        final animal = chart.pillars.year.branch.animal;
+        expect(
+          matchPoints(chart)[3].text,
+          contains('${six[animal]}띠와 육합'),
+          reason: animal,
+        );
+      }
+    });
+
+    test('나의 낙: 내가 낳는 기운에서 찾고, 오늘의 낙은 날마다 바뀐다', () {
+      final c = computeSaju(born2000)!; // 戊土 → 금
+      expect(joyElement(c), Ohaeng.metal);
+      expect(joyRoot(c), startsWith('토(土)인 나는 금(金)을 낳아요.'));
+      expect(joyRoot(c), contains('만들고 다듬어 완성하는 데서'));
+      expect(joyAmount(c), startsWith('사주에 식상이 글자로 드러나 있지 않아요.'));
+
+      final today = fortunesAt(c, fixedNow).last;
+      expect(joyOfDay(today, fixedNow), '서랍 한 칸 정리하고 뿌듯해하기');
+      // 같은 날은 몇 시에 봐도 같다
+      expect(
+        joyOfDay(today, DateTime(2026, 12, 14, 23, 50)),
+        joyOfDay(today, fixedNow),
+      );
+      // 한 달 동안 여러 가지가 돌아가며 나온다
+      final month = <String>{};
+      for (var d = 1; d <= 30; d++) {
+        final day = DateTime(2026, 11, d, 9);
+        final joy = joyOfDay(fortunesAt(c, day).last, day);
+        expect(joy, isNotEmpty);
+        month.add(joy);
+      }
+      expect(month.length, greaterThanOrEqualTo(10));
     });
 
     test('대가의 다른 관점: 좋은 면에는 겸손, 아쉬운 면에는 보완이 함께 붙는다', () {

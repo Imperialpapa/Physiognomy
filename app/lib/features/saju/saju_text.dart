@@ -1,4 +1,5 @@
 import '../physiognomy/innate.dart' show FaceType;
+import '../reading/templates.dart' show withJosa;
 import 'ganji.dart';
 import 'saju.dart';
 
@@ -223,9 +224,15 @@ class MasterView {
   final List<MasterPoint> shadow;
 }
 
+/// 세 가지 눈 앞에 두는 말.
+const kLensIntro =
+    '대가마다 사주를 보는 눈이 달라요. 힘의 균형을 보는 억부, 계절의 온도를 보는 조후, '
+    '타고난 틀을 보는 격국이 대표예요. 같은 사주를 세 눈으로 보면 이래요.';
+
+/// 두 가지 면 앞에 두는 말.
 const kMasterViewIntro =
-    '옛 명리의 대가들은 사주의 좋고 나쁨을 가르기보다, 넘치는 것은 덜고(抑) '
-    '모자란 것은 채우라(扶)고 했어요. 같은 사주를 그 눈으로 다시 읽으면 이래요.';
+    '어느 눈으로 보든 옛 대가들의 당부는 같아요. 좋은 것은 낮춰 쓰고(抑), '
+    '아쉬운 것은 채워 쓰라(扶)는 거예요.';
 
 const _strengthBright = <Strength, MasterPoint>{
   Strength.strong: MasterPoint(
@@ -361,6 +368,293 @@ MasterView masterView(SajuChart c) {
       ),
     ],
   );
+}
+
+// ── 세 가지 눈: 억부 · 조후 · 격국 ───────────────────────────────
+//
+// 명리의 큰 갈래 셋이 같은 사주를 보는 법. 앞의 풀이는 억부로만 읽었으므로,
+// "대가의 다른 관점"에서 조후와 격국의 눈을 나란히 보여 준다.
+
+/// 사주를 보는 눈 하나.
+class Lens {
+  const Lens(this.name, this.hanja, this.looks, this.headline, this.text);
+
+  final String name;
+  final String hanja;
+
+  /// 무엇을 보는 눈인가.
+  final String looks;
+
+  /// 이 사주에서 본 것 한 줄.
+  final String headline;
+  final String text;
+}
+
+String _el(Ohaeng e) => '${e.label}(${e.hanja})';
+
+/// 한자를 괄호에 넣은 이름 뒤에, 읽는 소리의 받침에 맞는 조사를 붙인다.
+/// [josa]는 받침 있을 때의 꼴: 이·은·을·으로·과.
+String _named(String label, String hanja, String josa) {
+  final tail = josa == '과'
+      ? (withJosa(label, '은').endsWith('은') ? '과' : '와')
+      : withJosa(label, josa).substring(label.length);
+  return '$label($hanja)$tail';
+}
+
+const _gyeokTexts = <String, String>{
+  '정관격': '규칙과 책임 속에서 신뢰를 쌓아 인정받는 틀이에요.',
+  '편관격': '압박과 큰 과제를 돌파하며 단단해지는 틀이에요.',
+  '정재격': '성실하게 쌓아 안정된 결실을 만드는 틀이에요.',
+  '편재격': '넓게 움직이며 기회와 사람을 엮는 틀이에요.',
+  '식신격': '재능을 꾸준히 펼쳐 먹고 누리는 복으로 잇는 틀이에요.',
+  '상관격': '틀을 깨는 표현과 재주로 길을 여는 틀이에요.',
+  '정인격': '배움과 인덕으로 든든한 뒷받침을 얻는 틀이에요.',
+  '편인격': '남다른 탐구와 직관으로 자기 분야를 파고드는 틀이에요.',
+  '건록격': '기댈 곳을 찾기보다 자기 힘으로 서서 일구는 틀이에요.',
+  '양인격': '강한 추진력과 승부 근성으로 밀고 나가는 틀이에요.',
+  '월겁격': '사람들 속에서 겨루고 어울리며 크는 틀이에요.',
+  '비견격': '내 걸음을 지키며 뜻 맞는 사람과 나란히 가는 틀이에요.',
+};
+
+String _johuText(SajuChart c) {
+  final j = c.johu;
+  final need = j.need;
+  if (need == null) {
+    return '${j.season.label}에 태어나 춥지도 덥지도 않은 바탕이에요. '
+        '조후의 눈으로는 따로 급한 기운이 없어요.';
+  }
+  final open = j.season == Season.winter
+      ? '겨울에 태어나 바탕이 차가워요. 조후의 눈은 따뜻한 ${_el(need)}를 먼저 찾는데, '
+      : '여름에 태어나 바탕이 뜨거워요. 조후의 눈은 식혀 주는 ${_el(need)}를 먼저 찾는데, ';
+  return j.present
+      ? '$open사주 안에 이미 그 기운이 있어요.'
+      : '$open글자로는 드러나 있지 않아요. ${need.label}의 운이 올 때 한결 풀리고, '
+            '평소에는 이렇게 채워요. ${elementTips[need]}';
+}
+
+String _gyeokHow(SajuChart c) {
+  final g = c.gyeokguk;
+  final month = c.pillars.month.branch;
+  if (g.bySeat) {
+    final dm = c.dayMaster;
+    return '월지 ${_named(month.label, month.hanja, '은')} '
+        '일간 ${dm.label}(${dm.hanja})의 ${c.stage(PillarPos.month)!.label} 자리라 이렇게 불러요.';
+  }
+  String who(String josa) =>
+      '${g.stem.hanja}(${g.god.label})'
+      '${withJosa(g.god.label, josa).substring(g.god.label.length)}';
+  final at = '월지 ${month.label}(${month.hanja})';
+  if (g.stem != month.main) {
+    return '$at 속의 ${who('이')} 천간에 드러나 있어 이렇게 잡았어요.';
+  }
+  return g.revealed
+      ? '$at의 본기 ${who('이')} 천간에도 드러나 있어 틀이 뚜렷해요.'
+      : '$at의 본기 ${who('으로')} 잡았어요.';
+}
+
+/// 억부 · 조후 · 격국의 눈으로 본 이 사주.
+List<Lens> lensesOf(SajuChart c) {
+  final j = c.johu;
+  final g = c.gyeokguk;
+  return [
+    Lens(
+      '억부',
+      '抑扶',
+      '힘의 균형',
+      '${c.strength.label}, 보탬은 ${_el(c.helpful)}',
+      c.helpfulWhy,
+    ),
+    Lens(
+      '조후',
+      '調候',
+      '계절의 온도',
+      j.need == null
+          ? '${j.season.label}에 태어난 온화한 바탕'
+          : '${j.season.label}에 태어나 ${_el(j.need!)}가 반가움',
+      _johuText(c),
+    ),
+    Lens('격국', '格局', '타고난 틀', g.name, '${_gyeokTexts[g.name]} ${_gyeokHow(c)}'),
+  ];
+}
+
+/// 억부와 조후가 같은 곳을 보는지에 대한 한마디.
+String lensVerdict(SajuChart c) {
+  final need = c.johu.need;
+  final helpful = c.helpful;
+  if (need == null) {
+    return '조후의 부담이 적은 계절이라, 억부가 가리키는 ${_el(helpful)}의 기운을 중심으로 보면 돼요.';
+  }
+  if (need == helpful) {
+    return '억부와 조후가 모두 ${_el(helpful)}를 가리켜요. 두 눈이 같은 곳을 보니 이 기운의 쓰임이 뚜렷해요.';
+  }
+  if (c.johu.present) {
+    return '조후가 찾는 ${_named(need.label, need.hanja, '은')} 이미 사주 안에 있어요. '
+        '그러니 억부가 가리키는 ${_el(helpful)}의 기운을 채우는 데 마음을 쓰면 돼요.';
+  }
+  return '억부는 ${_el(helpful)}, 조후는 ${_el(need)}를 가리켜요. 대가마다 답이 갈리는 사주예요. '
+      '힘의 균형이 급할 때는 ${helpful.label}의 기운을, 몸과 마음의 온도가 급할 때는 ${need.label}의 기운을 먼저 챙겨요.';
+}
+
+// ── 잘 맞는 배우자 (궁합) ────────────────────────────────────────
+//
+// 한 사람의 사주에서 "어떤 사람과 잘 맞는가"를 읽는다. 누구는 안 맞는다는 말은
+// 하지 않는다. 성별에 따라 달리 보는 배우자성(재성·관성)은 쓰지 않고,
+// 일지(배우자 자리)·보탬이 되는 기운·천간합·띠의 합만 본다. 상대의 생년월일은 받지 않는다.
+
+class MatchPoint {
+  const MatchPoint(this.glyph, this.title, this.text);
+
+  /// 곁에 크게 보여 주는 한자.
+  final String glyph;
+  final String title;
+  final String text;
+}
+
+const kMatchNote = '궁합은 잘 맞는 결을 보는 재미예요. 인연은 두 사람이 함께 만들어 가요.';
+
+const _palaceTexts = <TenGod, String>{
+  TenGod.bigyeon: '친구처럼 나란히 걷고 서로의 영역을 존중하는 사람과 잘 맞아요.',
+  TenGod.geopjae: '활기 있고 승부도 즐겨서, 함께 있으면 자극이 되는 사람과 잘 맞아요.',
+  TenGod.siksin: '같이 먹고 웃으며 일상을 즐길 줄 아는 편안한 사람과 잘 맞아요.',
+  TenGod.sanggwan: '재치 있고 표현이 풍부해서 대화가 끊이지 않는 사람과 잘 맞아요.',
+  TenGod.pyeonjae: '활동적이고 사교적이어서 함께 넓은 세상을 다니는 사람과 잘 맞아요.',
+  TenGod.jeongjae: '성실하고 살뜰해서 생활을 함께 가꿔 가는 사람과 잘 맞아요.',
+  TenGod.pyeongwan: '결단력과 추진력이 있어 믿고 기댈 수 있는 사람과 잘 맞아요.',
+  TenGod.jeonggwan: '반듯하고 책임감 있어 약속을 지키는 사람과 잘 맞아요.',
+  TenGod.pyeonin: '생각이 깊고 자기 세계가 있어, 서로의 혼자 있는 시간을 존중하는 사람과 잘 맞아요.',
+  TenGod.jeongin: '따뜻하게 챙겨 주고 기대어 쉴 수 있는 사람과 잘 맞아요.',
+};
+
+const _personTraits = <Ohaeng, String>{
+  Ohaeng.wood: '곧고 자라려는 마음이 큰',
+  Ohaeng.fire: '밝고 표현이 시원한',
+  Ohaeng.earth: '듬직하고 품이 넓은',
+  Ohaeng.metal: '맺고 끊음이 분명하고 의리 있는',
+  Ohaeng.water: '유연하고 지혜로운',
+};
+
+/// 어떤 배우자가 잘 맞는가: 네 가지 눈.
+List<MatchPoint> matchPoints(SajuChart c) {
+  final dm = c.dayMaster;
+  final seat = c.pillars.day.branch;
+  final seatGod = tenGodOf(dm, seat.main);
+  final helpful = c.helpful;
+  final helpfulStems = [
+    for (final s in Stem.values)
+      if (s.element == helpful) s.hanja,
+  ].join('·');
+  final partner = Stem.values[(dm.index + 5) % 10];
+  final year = c.pillars.year.branch;
+  final trine = [
+    for (final b in Branch.values)
+      if (b != year && trineOf(b) == trineOf(year)) '${b.animal}띠',
+  ].join('·');
+  final six = Branch.values[(13 - year.index) % 12];
+  return [
+    MatchPoint(
+      seat.hanja,
+      '배우자 자리, ${seatGod.label}',
+      '일지 ${_named(seat.label, seat.hanja, '은')} 배우자가 앉는 자리로 봐요. '
+          '${_palaceTexts[seatGod]}',
+    ),
+    MatchPoint(
+      helpful.hanja,
+      '나를 채워 주는 사람',
+      '${_el(helpful)}의 기운이 넉넉한 사람이 내게 모자란 것을 채워 줘요. '
+          '${_personTraits[helpful]} 사람, 일간이 $helpfulStems인 사람이에요.',
+    ),
+    MatchPoint(
+      partner.hanja,
+      '일간끼리의 합',
+      '내 일간 ${_named(dm.label, dm.hanja, '과')} '
+          '${_named(partner.label, partner.hanja, '은')} 천간합이에요. '
+          '일간이 ${partner.label}(${partner.hanja})인 사람과는 처음부터 끌리는 조합으로 봐요.',
+    ),
+    MatchPoint(
+      year.hanja,
+      '띠의 어울림',
+      '${year.animal}띠(입춘 기준)인 나는 $trine와 삼합, ${six.animal}띠와 육합이라 어울림이 좋다고 봐요.',
+    ),
+  ];
+}
+
+// ── 나의 낙(樂) ──────────────────────────────────────────────────
+//
+// 일간이 낳는 기운(식상)은 먹고 즐기고 표현하는 재주로 본다.
+// 그 오행으로 "무엇을 할 때 즐거운 사람인가"를, 오늘의 십성으로 "오늘의 낙"을 고른다.
+
+const _joyRoots = <Ohaeng, String>{
+  Ohaeng.wood: '새로 배우고 키워 가는 데서 낙이 나와요. 식물 가꾸기, 공부, 새 취미의 첫걸음 같은 것들이에요.',
+  Ohaeng.fire: '표현하고 사람들과 어울리는 데서 낙이 나와요. 이야기 나누기, 모임, 꾸미는 일 같은 것들이에요.',
+  Ohaeng.earth: '챙기고 가꾸는 데서 낙이 나와요. 요리, 집 가꾸기, 누군가를 돌보는 일 같은 것들이에요.',
+  Ohaeng.metal: '만들고 다듬어 완성하는 데서 낙이 나와요. 손으로 만들기, 정리, 악기 같은 것들이에요.',
+  Ohaeng.water: '생각을 흘려보내고 훌쩍 떠나는 데서 낙이 나와요. 글쓰기, 여행, 물가 산책 같은 것들이에요.',
+};
+
+/// 일간이 낳는 오행: 낙의 뿌리.
+Ohaeng joyElement(SajuChart c) => c.dayMaster.element.generates;
+
+/// 무엇을 할 때 즐거운 사람인가.
+String joyRoot(SajuChart c) {
+  final mine = c.dayMaster.element;
+  final out = joyElement(c);
+  return '${_el(mine)}인 나는 ${_named(out.label, out.hanja, '을')} 낳아요. '
+      '내가 낳는 기운(식상)이 곧 즐기는 재주예요. '
+      '${_joyRoots[out]}';
+}
+
+/// 낙의 기운이 사주에 얼마나 드러나 있는가.
+String joyAmount(SajuChart c) {
+  final share = c.groups[TenGodGroup.output]!.round();
+  if (share == 0) {
+    return '사주에 식상이 글자로 드러나 있지 않아요. 낙이 저절로 찾아오기보다, 일부러 시간을 내어 즐길 때 채워지는 사람이에요.';
+  }
+  if (share >= 25) {
+    return '식상의 비중이 넉넉해요($share%). 즐길 줄 아는 재주를 타고났으니 낙을 미루지만 않으면 돼요.';
+  }
+  return '식상의 비중은 $share%예요. 바쁠수록 낙을 일정에 먼저 적어 두면 좋아요.';
+}
+
+const _dailyJoys = <TenGodGroup, List<String>>{
+  TenGodGroup.self: [
+    '친한 사람에게 먼저 연락해 밥 약속 잡기',
+    '내 속도로 30분 걷기',
+    '운동으로 땀 한 번 내기',
+    '오래된 사진첩 꺼내 보기',
+  ],
+  TenGodGroup.output: [
+    '먹고 싶던 것 한 가지 제대로 먹기',
+    '좋아하는 노래 크게 따라 부르기',
+    '끄적끄적 그리거나 써 보기',
+    '새 요리 하나 해 보기',
+  ],
+  TenGodGroup.wealth: [
+    '작은 것 하나 나에게 선물하기',
+    '서랍 한 칸 정리하고 뿌듯해하기',
+    '가 보고 싶던 가게 들르기',
+    '모아 둔 것을 세어 보고 작은 목표 하나 세우기',
+  ],
+  TenGodGroup.officer: [
+    '미뤄 둔 일 하나 끝내고 후련해하기',
+    '평소보다 한 단계 단정하게 차려입고 나서기',
+    '약속에 10분 일찍 가서 여유 누리기',
+    '할 일 목록에 줄 하나 시원하게 긋기',
+  ],
+  TenGodGroup.resource: [
+    '읽고 싶던 책 열 쪽 읽기',
+    '따뜻한 차 한 잔 천천히 마시기',
+    '낮잠 20분',
+    '배우고 싶던 것 영상 하나 보기',
+  ],
+};
+
+/// 오늘의 낙: 오늘의 십성 갈래에 맞는 작은 즐거움 하나. 날마다 바뀐다.
+String joyOfDay(Fortune today, DateTime now) {
+  final list = _dailyJoys[today.stemGod.group]!;
+  final day =
+      DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/
+      Duration.millisecondsPerDay;
+  return list[day % list.length];
 }
 
 const _scopeNouns = <FortuneScope, String>{

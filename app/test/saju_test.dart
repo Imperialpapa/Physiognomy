@@ -18,8 +18,12 @@ Map<String, dynamic> loadReference() =>
     jsonDecode(File('test/fixtures/saju_reference.json').readAsStringSync())
         as Map<String, dynamic>;
 
-List<String> hanjaOf(Pillars p) =>
-    [p.year.hanja, p.month.hanja, p.day.hanja, p.hour!.hanja];
+List<String> hanjaOf(Pillars p) => [
+  p.year.hanja,
+  p.month.hanja,
+  p.day.hanja,
+  p.hour!.hanja,
+];
 
 SajuChart chartOf(
   int y,
@@ -32,18 +36,19 @@ SajuChart chartOf(
   Gender? gender,
   bool localMeanTime = true,
   bool lateZiSameDay = false,
-}) =>
-    computeSaju(SajuProfile(
-      year: y,
-      month: m,
-      day: d,
-      lunar: lunar,
-      leapMonth: leap,
-      minuteOfDay: hour == null ? null : hour * 60 + minute,
-      gender: gender,
-      localMeanTime: localMeanTime,
-      lateZiSameDay: lateZiSameDay,
-    ))!;
+}) => computeSaju(
+  SajuProfile(
+    year: y,
+    month: m,
+    day: d,
+    lunar: lunar,
+    leapMonth: leap,
+    minuteOfDay: hour == null ? null : hour * 60 + minute,
+    gender: gender,
+    localMeanTime: localMeanTime,
+    lateZiSameDay: lateZiSameDay,
+  ),
+)!;
 
 void main() {
   final ref = loadReference();
@@ -97,7 +102,8 @@ void main() {
         Stem.gye: Branch.ja,
       };
       geonrok.forEach(
-          (s, b) => expect(twelveStageOf(s, b), TwelveStage.geonrok));
+        (s, b) => expect(twelveStageOf(s, b), TwelveStage.geonrok),
+      );
       expect(twelveStageOf(Stem.gap, Branch.myo), TwelveStage.jewang);
       expect(twelveStageOf(Stem.gap, Branch.hae), TwelveStage.jangsaeng);
       expect(twelveStageOf(Stem.eul, Branch.o), TwelveStage.jangsaeng);
@@ -133,8 +139,7 @@ void main() {
 
   group('절기', () {
     test('표의 값: 알려진 입춘 시각 (한국 시각)', () {
-      DateTime kst(int y) =>
-          jeolOf(y, 2).utc.add(const Duration(hours: 9));
+      DateTime kst(int y) => jeolOf(y, 2).utc.add(const Duration(hours: 9));
       // 2024-02-04 17:27, 2025-02-03 23:10, 2026-02-04 05:02
       expect(kst(2024).toIso8601String().substring(0, 16), '2024-02-04T17:27');
       expect(kst(2025).toIso8601String().substring(0, 16), '2025-02-03T23:10');
@@ -145,11 +150,10 @@ void main() {
       var worst = 0;
       for (var y = kJeolFirstYear; y <= kJeolLastYear; y++) {
         for (var m = 1; m <= 12; m++) {
-          final diff = jeolOf(y, m)
-              .utc
-              .difference(estimateJeolUtc(y, m))
-              .inSeconds
-              .abs();
+          final diff = jeolOf(
+            y,
+            m,
+          ).utc.difference(estimateJeolUtc(y, m)).inSeconds.abs();
           if (diff > worst) worst = diff;
         }
       }
@@ -178,12 +182,16 @@ void main() {
         final t = (row['t'] as List).cast<int>();
         final local = DateTime.utc(t[0], t[1], t[2], t[3], t[4]);
         final utc = local.subtract(const Duration(hours: 8)); // 베이징 시각
-        expect(hanjaOf(pillarsAt(utc: utc, local: local)), row['sect1'],
-            reason: '$t');
         expect(
-            hanjaOf(pillarsAt(utc: utc, local: local, lateZiSameDay: true)),
-            row['sect2'],
-            reason: '$t 야자시');
+          hanjaOf(pillarsAt(utc: utc, local: local)),
+          row['sect1'],
+          reason: '$t',
+        );
+        expect(
+          hanjaOf(pillarsAt(utc: utc, local: local, lateZiSameDay: true)),
+          row['sect2'],
+          reason: '$t 야자시',
+        );
       }
     });
 
@@ -202,9 +210,11 @@ void main() {
         final v = r.cast<int>();
         final lunar = LunarDate(v[3], v[4], v[5], leap: v[6] == 1);
         expect(solarToLunar(v[0], v[1], v[2]), lunar, reason: '$v');
-        expect(lunarToSolar(v[3], v[4], v[5], leap: v[6] == 1),
-            DateTime.utc(v[0], v[1], v[2]),
-            reason: '$v');
+        expect(
+          lunarToSolar(v[3], v[4], v[5], leap: v[6] == 1),
+          DateTime.utc(v[0], v[1], v[2]),
+          reason: '$v',
+        );
       }
     });
 
@@ -259,10 +269,14 @@ void main() {
       // 2024년 입춘은 2월 4일 17:27
       final before = chartOf(2024, 2, 4, hour: 17, minute: 20);
       final after = chartOf(2024, 2, 4, hour: 17, minute: 30);
-      expect([before.pillars.year.hanja, before.pillars.month.hanja],
-          ['癸卯', '乙丑']);
-      expect([after.pillars.year.hanja, after.pillars.month.hanja],
-          ['甲辰', '丙寅']);
+      expect(
+        [before.pillars.year.hanja, before.pillars.month.hanja],
+        ['癸卯', '乙丑'],
+      );
+      expect(
+        [after.pillars.year.hanja, after.pillars.month.hanja],
+        ['甲辰', '丙寅'],
+      );
       expect(before.notes.join(), contains('입춘이 드는 때와'));
       expect(before.notes.join(), contains('월주와 년주'));
     });
@@ -270,7 +284,14 @@ void main() {
     test('지역시 보정이 시주의 경계를 30분 옮긴다', () {
       // 07:20 은 시계로는 진시, 지역시(06:50)로는 묘시
       final on = chartOf(1990, 5, 15, hour: 7, minute: 20);
-      final off = chartOf(1990, 5, 15, hour: 7, minute: 20, localMeanTime: false);
+      final off = chartOf(
+        1990,
+        5,
+        15,
+        hour: 7,
+        minute: 20,
+        localMeanTime: false,
+      );
       expect(on.pillars.hour!.branch, Branch.myo);
       expect(off.pillars.hour!.branch, Branch.jin);
       expect(on.pillars.day, off.pillars.day);
@@ -280,7 +301,14 @@ void main() {
     test('밤 11시 뒤: 날이 바뀌는 방식과 야자시', () {
       // 23:40 → 지역시 23:10
       final next = chartOf(1990, 5, 15, hour: 23, minute: 40);
-      final same = chartOf(1990, 5, 15, hour: 23, minute: 40, lateZiSameDay: true);
+      final same = chartOf(
+        1990,
+        5,
+        15,
+        hour: 23,
+        minute: 40,
+        lateZiSameDay: true,
+      );
       final noon = chartOf(1990, 5, 15, hour: 12);
       final noonNext = chartOf(1990, 5, 16, hour: 12);
       expect(next.pillars.day, noonNext.pillars.day);
@@ -288,8 +316,10 @@ void main() {
       expect(next.pillars.hour, same.pillars.hour);
       expect(next.pillars.hour!.branch, Branch.ja);
       // 23:20 은 지역시로 22:50 이라 아직 해시다
-      expect(chartOf(1990, 5, 15, hour: 23, minute: 20).pillars.hour!.branch,
-          Branch.hae);
+      expect(
+        chartOf(1990, 5, 15, hour: 23, minute: 20).pillars.hour!.branch,
+        Branch.hae,
+      );
     });
 
     test('서머타임과 옛 표준시', () {
@@ -313,19 +343,32 @@ void main() {
       final leap = chartOf(2023, 2, 1, hour: 12, lunar: true, leap: true);
       expect(leap.solar, DateTime.utc(2023, 3, 22));
       expect(
-          computeSaju(const SajuProfile(
-              year: 2024, month: 6, day: 1, lunar: true, leapMonth: true)),
-          isNull);
-      expect(computeSaju(const SajuProfile(year: 2023, month: 2, day: 30)),
-          isNull);
+        computeSaju(
+          const SajuProfile(
+            year: 2024,
+            month: 6,
+            day: 1,
+            lunar: true,
+            leapMonth: true,
+          ),
+        ),
+        isNull,
+      );
+      expect(
+        computeSaju(const SajuProfile(year: 2023, month: 2, day: 30)),
+        isNull,
+      );
     });
 
     test('시각을 모르면 시주 없이 세우고 그 사실을 알린다', () {
       final c = chartOf(1990, 5, 15);
       expect(c.pillars.hour, isNull);
       expect(c.hourKnown, isFalse);
-      expect(c.pillars.positions,
-          [PillarPos.day, PillarPos.month, PillarPos.year]);
+      expect(c.pillars.positions, [
+        PillarPos.day,
+        PillarPos.month,
+        PillarPos.year,
+      ]);
       expect(c.elements.values.fold(0, (a, b) => a + b), 6);
       expect(c.notes.first, contains('시주 없이'));
       // 절이 드는 날이면 월주가 달라질 수 있다고 알린다
@@ -361,6 +404,155 @@ void main() {
       expect(c.stemGod(PillarPos.month), TenGod.pyeonin);
       expect(c.branchGod(PillarPos.month), TenGod.jeongjae);
       expect(c.stage(PillarPos.day), TwelveStage.jewang);
+    });
+
+    test('조후: 겨울은 화, 여름은 수, 봄·가을은 부담이 적다', () {
+      // 己卯 丙子 戊午 戊午: 子월(겨울), 화가 셋
+      final winter = chartOf(2000, 1, 1, hour: 12);
+      expect(winter.johu.season, Season.winter);
+      expect(winter.johu.need, Ohaeng.fire);
+      expect(winter.johu.present, isTrue);
+      // 庚子 戊子 癸未 癸丑: 겨울인데 화가 없다
+      final cold = chartOf(1960, 12, 21, hour: 1);
+      expect(hanjaOf(cold.pillars), ['庚子', '戊子', '癸未', '癸丑']);
+      expect(cold.johu.need, Ohaeng.fire);
+      expect(cold.johu.present, isFalse);
+      // 戊辰 己未 辛未 辛卯: 未월(여름), 수가 없다
+      final summer = chartOf(1988, 7, 15, hour: 6, minute: 40);
+      expect(summer.pillars.month.hanja, '己未');
+      expect(summer.johu.season, Season.summer);
+      expect(summer.johu.need, Ohaeng.water);
+      expect(summer.johu.present, isFalse);
+      // 월지와 계절: 寅卯辰 봄, 巳午未 여름, 申酉戌 가을, 亥子丑 겨울
+      const seasons = {
+        '寅': Season.spring, '卯': Season.spring, '辰': Season.spring, //
+        '巳': Season.summer, '午': Season.summer, '未': Season.summer,
+        '申': Season.autumn, '酉': Season.autumn, '戌': Season.autumn,
+        '亥': Season.winter, '子': Season.winter, '丑': Season.winter,
+      };
+      final seen = <String>{};
+      for (var m = 1; m <= 12; m++) {
+        final c = chartOf(1990, m, 20, hour: 10);
+        final branch = c.pillars.month.branch.hanja;
+        seen.add(branch);
+        expect(c.johu.season, seasons[branch], reason: branch);
+        if (c.johu.need == null) {
+          expect(c.johu.present, isFalse);
+          expect(
+            c.johu.season,
+            anyOf(Season.spring, Season.autumn),
+            reason: branch,
+          );
+        } else {
+          expect(c.johu.present, c.elements[c.johu.need]! > 0);
+        }
+      }
+      expect(seen, hasLength(12));
+    });
+
+    test('격국: 월지에서 틀을 잡는다', () {
+      // 己卯 丙子 戊午 戊午: 子의 본기 癸는 정재, 천간에는 드러나지 않았다
+      final c = chartOf(2000, 1, 1, hour: 12);
+      expect(c.gyeokguk.name, '정재격');
+      expect(c.gyeokguk.hanja, '正財格');
+      expect(c.gyeokguk.god, TenGod.jeongjae);
+      expect(c.gyeokguk.stem, Stem.gye);
+      expect(c.gyeokguk.revealed, isFalse);
+      expect(c.gyeokguk.bySeat, isFalse);
+
+      // 庚子 己卯 甲寅 乙丑: 卯는 甲의 제왕 자리
+      final blade = chartOf(1960, 3, 27, hour: 1);
+      expect(hanjaOf(blade.pillars), ['庚子', '己卯', '甲寅', '乙丑']);
+      expect(blade.gyeokguk.name, '양인격');
+      expect(blade.gyeokguk.bySeat, isTrue);
+
+      // 庚子 戊子 癸未 癸丑: 子는 癸의 건록 자리
+      final rok = chartOf(1960, 12, 21, hour: 1);
+      expect(rok.gyeokguk.name, '건록격');
+      expect(rok.gyeokguk.hanja, '建祿格');
+      expect(rok.gyeokguk.bySeat, isTrue);
+
+      // 乙卯 庚辰 丙申, 시각 모름: 辰의 본기 戊는 숨어 있고 여기 乙이 드러났다
+      final hiddenOut = chartOf(1975, 4, 20);
+      expect(hiddenOut.pillars.month.hanja, '庚辰');
+      expect(hiddenOut.dayMaster, Stem.byeong);
+      expect(hiddenOut.gyeokguk.name, '정인격');
+      expect(hiddenOut.gyeokguk.stem, Stem.eul);
+      expect(hiddenOut.gyeokguk.revealed, isTrue);
+
+      // 庚子 丙戌 戊子 癸丑: 戌의 본기 戊는 비견이고 드러난 다른 글자가 없다
+      final peer = chartOf(1960, 10, 27, hour: 1);
+      expect(hanjaOf(peer.pillars), ['庚子', '丙戌', '戊子', '癸丑']);
+      expect(peer.gyeokguk.name, '비견격');
+    });
+
+    test('격국: 건록·양인은 옛 표와 같고, 나머지는 드러난 글자를 따른다', () {
+      // 일간의 녹(祿)과 양인(羊刃) 자리. 12운성 계산을 거치지 않은 표다.
+      const rokOf = {
+        '甲': '寅', '乙': '卯', '丙': '巳', '丁': '午', '戊': '巳', //
+        '己': '午', '庚': '申', '辛': '酉', '壬': '亥', '癸': '子',
+      };
+      const bladeOf = {'甲': '卯', '丙': '午', '戊': '午', '庚': '酉', '壬': '子'};
+      final names = <String>{};
+      for (var y = 1960; y <= 1990; y += 2) {
+        for (var m = 1; m <= 12; m++) {
+          for (final d in [3, 15, 27]) {
+            for (final h in [1, 13]) {
+              final c = chartOf(y, m, d, hour: h);
+              final g = c.gyeokguk;
+              final dm = c.dayMaster;
+              final month = c.pillars.month.branch;
+              final why = '${hanjaOf(c.pillars)} ${g.name}';
+              names.add(g.name);
+              expect(
+                g.name == '건록격',
+                rokOf[dm.hanja] == month.hanja,
+                reason: why,
+              );
+              expect(
+                g.name == '양인격',
+                bladeOf[dm.hanja] == month.hanja,
+                reason: why,
+              );
+              expect(g.bySeat, g.name == '건록격' || g.name == '양인격', reason: why);
+              expect(month.hidden, contains(g.stem), reason: why);
+              expect(g.god, tenGodOf(dm, g.stem), reason: why);
+              final shown = {
+                c.pillars.year.stem,
+                c.pillars.month.stem,
+                c.pillars.hour!.stem,
+              };
+              expect(g.revealed, shown.contains(g.stem), reason: why);
+              if (g.bySeat) continue;
+              final self = g.god.group == TenGodGroup.self;
+              expect(
+                g.name,
+                self
+                    ? (g.god == TenGod.bigyeon ? '비견격' : '월겁격')
+                    : '${g.god.label}격',
+                reason: why,
+              );
+              // 본기가 아닌 글자로 잡았다면 그 글자는 드러나 있어야 한다
+              if (g.stem != month.main) {
+                expect(g.revealed, isTrue, reason: why);
+                expect(self, isFalse, reason: why);
+              }
+              // 비견·겁재로 잡았다면 드러난 다른 지장간이 없다
+              if (self) {
+                for (final s in month.hidden) {
+                  if (tenGodOf(dm, s).group != TenGodGroup.self) {
+                    expect(shown, isNot(contains(s)), reason: why);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      expect(names, {
+        '정관격', '편관격', '정재격', '편재격', '식신격', '상관격', //
+        '정인격', '편인격', '건록격', '양인격', '월겁격', '비견격',
+      });
     });
 
     test('합충과 신살', () {
@@ -404,8 +596,8 @@ void main() {
           final s = (want['start'] as List).cast<int>();
           final wantYears =
               DateTime.utc(s[0], s[1], s[2]).difference(local).inHours /
-                  24 /
-                  365.2425;
+              24 /
+              365.2425;
           expect(years, closeTo(wantYears, 0.03), reason: '$t $gender');
           checked++;
         }
@@ -468,15 +660,16 @@ void main() {
       lateZiSameDay: true,
       createdAt: DateTime.utc(2026, 12, 14, 1, 2, 3),
     );
-    final back =
-        SajuProfile.fromJson(jsonDecode(jsonEncode(p.toJson())))!;
+    final back = SajuProfile.fromJson(jsonDecode(jsonEncode(p.toJson())))!;
     expect(back.toJson(), p.toJson());
     expect(SajuProfile.fromJson(const {'year': 'x'}), isNull);
     expect(SajuProfile.fromJson(null), isNull);
     // 시각 모름, 성별 없음
     final bare = SajuProfile.fromJson(
-        jsonDecode(jsonEncode(const SajuProfile(year: 1990, month: 5, day: 15)
-            .toJson())))!;
+      jsonDecode(
+        jsonEncode(const SajuProfile(year: 1990, month: 5, day: 15).toJson()),
+      ),
+    )!;
     expect(bare.minuteOfDay, isNull);
     expect(bare.gender, isNull);
     expect(bare.localMeanTime, isTrue);

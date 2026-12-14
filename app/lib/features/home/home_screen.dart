@@ -18,9 +18,16 @@ import '../saju/saju.dart';
 import '../saju/ui/saju_home_card.dart';
 import '../saju/ui/saju_screen.dart';
 import '../timeline/slot_clock.dart';
+import 'home_shortcut.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.store, this.sajuStore, this.measurement});
+  const HomeScreen({
+    super.key,
+    this.store,
+    this.sajuStore,
+    this.measurement,
+    this.shortcut,
+  });
 
   /// 이미 열어 둔 저장소 (테스트용). 없으면 앱 문서 폴더의 저장소를 연다.
   final ReadingStore? store;
@@ -32,6 +39,9 @@ class HomeScreen extends StatefulWidget {
   /// 웹에서는 사주만 열고, 관상·기색은 준비 중이라고 알린다.
   final bool? measurement;
 
+  /// 홈 화면 바로가기를 만드는 길 (테스트용). 없으면 지금 도는 곳에 맞춘다.
+  final HomeShortcut? shortcut;
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -41,6 +51,10 @@ class _HomeScreenState extends State<HomeScreen> {
   late final bool _measurement = widget.measurement ?? !kIsWeb;
   late SajuProfileStore? _sajuStore =
       widget.sajuStore ?? (_measurement ? null : browserSajuProfileStore());
+  late final HomeShortcut _shortcut = widget.shortcut ?? createHomeShortcut();
+
+  /// 이번에 바로가기를 만들었는지. 만든 뒤에는 다시 권하지 않는다.
+  bool _shortcutMade = false;
   SajuProfile? _saju;
   StreamSubscription<void>? _storeChanges;
   late final AppLifecycleListener _lifecycle;
@@ -262,6 +276,75 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// 얼굴 측정이 없는 곳(웹)의 홈: 사주만 열고, 관상은 준비 중이라고 알린다.
+  /// 브라우저가 설치 창을 내주면 그 창을, 아니면 직접 만드는 순서를 보여 준다.
+  Future<void> _makeShortcut() async {
+    if (_shortcut.canPrompt) {
+      final added = await _shortcut.prompt();
+      if (!mounted) return;
+      if (added) {
+        setState(() => _shortcutMade = true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('홈 화면에 바로가기를 만들었어요.')),
+        );
+      }
+      return;
+    }
+    final steps = shortcutSteps(_shortcut.browser);
+    final note = shortcutNote(_shortcut.browser);
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) {
+        final theme = Theme.of(context);
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('홈 화면에 바로가기 만들기', style: theme.textTheme.titleLarge),
+                const SizedBox(height: 4),
+                Text(
+                  '이 브라우저에서는 아래 순서로 직접 만들어요.',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 12),
+                for (final (i, step) in steps.indexed)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 28,
+                          child: Text(
+                            '${i + 1}',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(step, style: theme.textTheme.bodyLarge),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (note != null) ...[
+                  const SizedBox(height: 8),
+                  Text(note, style: theme.textTheme.bodySmall),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _sajuOnlyHome(ThemeData theme) => Scaffold(
         appBar: AppBar(title: const Text('기색')),
         body: Center(
@@ -280,6 +363,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     subtitle: Text('휴대폰 앱으로 준비 중…'),
                   ),
                 ),
+                // 바로가기로 연 화면에서는 다시 권하지 않는다
+                if (_shortcut.supported &&
+                    !_shortcut.standalone &&
+                    !_shortcutMade) ...[
+                  const SizedBox(height: 8),
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.add_to_home_screen),
+                      title: const Text('홈 화면에 바로가기 만들기'),
+                      subtitle: const Text('매일 아이콘 한 번으로 오늘의 운세를 열어요'),
+                      onTap: _makeShortcut,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Text(
                   '전통 명리 해석에 따른 오락용 풀이입니다. '

@@ -75,6 +75,10 @@ class _SajuScreenState extends State<SajuScreen> with TickerProviderStateMixin {
   );
   bool _started = false;
 
+  /// 맨 위의 들머리에서 맨 아래 "대가의 다른 관점"으로 내려갈 때 쓴다.
+  final _scroll = ScrollController();
+  final _masterKey = GlobalKey();
+
   late SajuProfile _profile = widget.profile;
   late SajuChart? _chart = computeSaju(_profile);
   FaceType? _face;
@@ -101,6 +105,7 @@ class _SajuScreenState extends State<SajuScreen> with TickerProviderStateMixin {
   @override
   void dispose() {
     _intro.dispose();
+    _scroll.dispose();
     _shimmer.dispose();
     super.dispose();
   }
@@ -210,6 +215,7 @@ class _SajuScreenState extends State<SajuScreen> with TickerProviderStateMixin {
                   // 넓은 화면(웹)에서는 가운데 한 단으로 모은다
                   final side = math.max(20.0, (box.maxWidth - 560) / 2);
                   return ListView(
+                    controller: _scroll,
                     padding: EdgeInsets.fromLTRB(side, 4, side, 40),
                     children: _sections(context, chart),
                   );
@@ -226,6 +232,8 @@ class _SajuScreenState extends State<SajuScreen> with TickerProviderStateMixin {
     return [
       // ── 오늘의 운세 ──
       _today(theme, c, fortunes.last, now),
+      const SizedBox(height: 10),
+      _masterTeaser(theme),
       const SizedBox(height: 28),
 
       // ── 윤도와 일간 ──
@@ -373,15 +381,27 @@ class _SajuScreenState extends State<SajuScreen> with TickerProviderStateMixin {
       else
         for (final r in c.relations) _relationRow(theme, r),
 
+      // ── 잘 맞는 배우자 ──
+      const SectionHeading('잘 맞는 배우자', term: '宮合'),
+      for (final m in matchPoints(c))
+        _glyphRow(theme, m.glyph, m.title, m.text),
+      Text(kMatchNote, style: theme.textTheme.bodySmall),
+
+      // ── 나의 낙 ──
+      const SectionHeading('나의 낙', term: '樂'),
+      _joy(theme, c, fortunes.last, now),
+
       // ── 관상 × 사주 ──
       const SectionHeading('관상과 사주', term: '觀相'),
       _face == null ? _faceMissing(theme) : _faceCombo(theme, c, _face!),
 
-      // ── 대가의 다른 관점 ──
-      const SectionHeading('대가의 다른 관점', term: '抑扶'),
-      Text(kMasterViewIntro, style: theme.textTheme.bodyMedium),
-      const SizedBox(height: 14),
-      _masterView(theme, c),
+      // ── 대가의 다른 관점 (맨 아래, 가장 도드라지게) ──
+      const SizedBox(height: 34),
+      Padding(
+        key: _masterKey,
+        padding: const EdgeInsets.only(top: 14),
+        child: _masterView(theme, c),
+      ),
 
       const SizedBox(height: 28),
       const Divider(),
@@ -522,50 +542,351 @@ class _SajuScreenState extends State<SajuScreen> with TickerProviderStateMixin {
           const SizedBox(height: 4),
           item('힘이 실리는 쪽', groupFocus[f.stemGod.group]!),
           item('해 보면 좋은 일', godTips[f.stemGod]!),
+          item('오늘의 낙', joyOfDay(f, now)),
         ],
       ),
     );
   }
 
-  /// 대가의 다른 관점: 긍정적인 면(겸손한 대응)과 부정적인 면(보완하는 대응).
-  /// 넓은 화면에서는 둘을 나란히 놓는다.
-  Widget _masterView(ThemeData theme, SajuChart c) {
-    final v = masterView(c);
-    Widget side(
-      String glyph,
-      String title,
-      String how,
-      String label,
-      List<MasterPoint> points,
-    ) => Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
-      decoration: lacquerPanel(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              ExcludeSemantics(
+  /// 맨 위에서 "대가의 다른 관점"으로 바로 내려가는 들머리.
+  Widget _masterTeaser(ThemeData theme) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: _toMasterView,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: SajuColors.gold.withValues(alpha: 0.7)),
+          color: SajuColors.gold.withValues(alpha: 0.08),
+        ),
+        child: Row(
+          children: [
+            ExcludeSemantics(
+              child: Text(
+                '抑扶',
+                textScaler: TextScaler.noScaling,
+                style: hanjaStyle(16, color: SajuColors.gold),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                '대가의 다른 관점 바로 보기',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const Icon(Icons.south, size: 18, color: SajuColors.gold),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  /// 목록은 보이는 만큼만 만들어지므로, 끝까지 내려간 다음 구획의 머리에 맞춘다.
+  Future<void> _toMasterView() async {
+    final still = reduceMotion(context);
+    for (var i = 0; i < 10 && _masterKey.currentContext == null; i++) {
+      final end = _scroll.position.maxScrollExtent;
+      if (still) {
+        _scroll.jumpTo(end);
+        await WidgetsBinding.instance.endOfFrame;
+      } else {
+        await _scroll.animateTo(
+          end,
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeInOut,
+        );
+      }
+      if (!mounted) return;
+    }
+    final target = _masterKey.currentContext;
+    if (target == null || !target.mounted) return;
+    await Scrollable.ensureVisible(
+      target,
+      duration: still ? Duration.zero : const Duration(milliseconds: 320),
+      curve: Curves.easeOut,
+      // 구획이 화면보다 길어서, 머리를 화면 위에 맞춘다
+      alignment: 0,
+    );
+  }
+
+  /// 한자 한 글자를 곁에 두는 풀이 한 줄 (잘 맞는 배우자).
+  Widget _glyphRow(ThemeData theme, String glyph, String title, String text) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 44,
+              child: ExcludeSemantics(
                 child: Text(
                   glyph,
                   textScaler: TextScaler.noScaling,
-                  style: hanjaStyle(26, color: SajuColors.gold),
+                  textAlign: TextAlign.center,
+                  style: hanjaStyle(22, color: SajuColors.gold),
                 ),
               ),
-              const SizedBox(width: 12),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(text, style: theme.textTheme.bodyMedium),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+  /// 나의 낙: 무엇을 할 때 즐거운 사람인가, 그리고 오늘의 낙 하나.
+  Widget _joy(ThemeData theme, SajuChart c, Fortune today, DateTime now) {
+    final e = joyElement(c);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 44,
+              child: Center(
+                child: ExcludeSemantics(
+                  child: ElementGlyph(e.hanja, e, size: 30),
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(child: Text(joyRoot(c), style: theme.textTheme.bodyLarge)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(joyAmount(c), style: theme.textTheme.bodyMedium),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+          decoration: lacquerPanel(emphasized: true),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '오늘의 낙',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: SajuColors.gold,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                joyOfDay(today, now),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '오늘의 기운(${today.stemGod.label})에 맞춘 작은 즐거움이에요. 날마다 바뀌어요.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// 대가의 다른 관점: 풀이의 맺음. 금테 현판처럼 가장 도드라지게 둔다.
+  /// 세 가지 눈(억부·조후·격국)과 두 가지 면(겸손하게 쓸 면, 보완할 면).
+  Widget _masterView(ThemeData theme, SajuChart c) {
+    final v = masterView(c);
+
+    Widget lens(Lens l) => Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 46,
+            child: ExcludeSemantics(
+              child: Text(
+                l.hanja,
+                textScaler: TextScaler.noScaling,
+                style: hanjaStyle(17, color: SajuColors.gold),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${l.name}의 눈, ${l.looks}',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: SajuColors.inkSoft,
+                  ),
+                ),
+                Text(
+                  l.headline,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(l.text, style: theme.textTheme.bodyMedium),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    Widget side({
+      required String glyph,
+      required String title,
+      required String how,
+      required String label,
+      required Color accent,
+      required Color onAccent,
+      required List<MasterPoint> points,
+    }) => ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 14, 14, 14),
+        decoration: BoxDecoration(
+          color: SajuColors.lacquer.withValues(alpha: 0.6),
+          border: Border(left: BorderSide(color: accent, width: 4)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                ExcludeSemantics(
+                  child: Text(
+                    glyph,
+                    textScaler: TextScaler.noScaling,
+                    style: hanjaStyle(32, color: accent),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        how,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: SajuColors.inkSoft,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            for (final p in points) ...[
+              const Divider(height: 24),
+              Text(p.point, style: theme.textTheme.bodyLarge),
+              const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    margin: const EdgeInsets.only(top: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accent,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                    child: Text(
+                      label,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: onAccent,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(p.response, style: theme.textTheme.bodyMedium),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: SajuColors.gold, width: 1.5),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF33250F), SajuColors.lacquerLift],
+          stops: [0, 0.3],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: SajuColors.gold.withValues(alpha: 0.22),
+            blurRadius: 28,
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              ExcludeSemantics(
+                child: Text(
+                  '抑扶',
+                  textScaler: TextScaler.noScaling,
+                  style: hanjaStyle(30, color: SajuColors.gold),
+                ),
+              ),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        '대가의 다른 관점',
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: SajuColors.gold,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                     Text(
-                      how,
+                      '같은 사주, 세 가지 눈과 두 가지 면',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: SajuColors.inkSoft,
                       ),
@@ -575,49 +896,68 @@ class _SajuScreenState extends State<SajuScreen> with TickerProviderStateMixin {
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          for (final p in points) ...[
-            const Divider(height: 20),
-            Text(p.point, style: theme.textTheme.bodyLarge),
-            const SizedBox(height: 4),
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: '$label  ',
-                    style: const TextStyle(
-                      color: SajuColors.gold,
-                      fontWeight: FontWeight.w700,
+          const SizedBox(height: 14),
+          Text(kLensIntro, style: theme.textTheme.bodyMedium),
+          for (final l in lensesOf(c)) lens(l),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: SajuColors.gold.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(lensVerdict(c), style: theme.textTheme.bodyLarge),
+          ),
+          const SizedBox(height: 22),
+          Text(kMasterViewIntro, style: theme.textTheme.bodyMedium),
+          const SizedBox(height: 14),
+          side(
+            glyph: '抑',
+            title: '긍정적인 면',
+            how: '겸손하게 쓰기',
+            label: '겸손',
+            accent: SajuColors.gold,
+            onAccent: SajuColors.lacquer,
+            points: v.bright,
+          ),
+          // 두 면을 마주 세운다
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                const Expanded(child: Divider()),
+                Container(
+                  width: 34,
+                  height: 34,
+                  margin: const EdgeInsets.symmetric(horizontal: 12),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: SajuColors.gold),
+                  ),
+                  child: ExcludeSemantics(
+                    child: Text(
+                      '對',
+                      textScaler: TextScaler.noScaling,
+                      style: hanjaStyle(16, color: SajuColors.gold),
                     ),
                   ),
-                  TextSpan(text: p.response),
-                ],
-              ),
-              style: theme.textTheme.bodyMedium,
+                ),
+                const Expanded(child: Divider()),
+              ],
             ),
-          ],
-          const SizedBox(height: 12),
+          ),
+          side(
+            glyph: '扶',
+            title: '부정적인 면',
+            how: '보완해서 쓰기',
+            label: '보완',
+            accent: SajuColors.seal,
+            onAccent: SajuColors.ink,
+            points: v.shadow,
+          ),
         ],
       ),
-    );
-    final bright = side('抑', '긍정적인 면', '겸손하게 쓰기', '겸손', v.bright);
-    final shadow = side('扶', '부정적인 면', '보완해서 쓰기', '보완', v.shadow);
-    return LayoutBuilder(
-      builder: (context, box) => box.maxWidth >= 520
-          ? IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: bright),
-                  const SizedBox(width: 12),
-                  Expanded(child: shadow),
-                ],
-              ),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [bright, const SizedBox(height: 12), shadow],
-            ),
     );
   }
 
@@ -955,6 +1295,17 @@ class _SajuScreenState extends State<SajuScreen> with TickerProviderStateMixin {
         '돕는 기운 ${c.support.round()}% '
             '(${kStrongAbove.round()}% 이상 신강, ${kWeakBelow.round()}% 이하 신약)',
       ),
+      (
+        '조후',
+        '${c.johu.season.label}에 태어남'
+            '${c.johu.need == null ? '' : ', ${c.johu.need!.label}(${c.johu.need!.hanja}) '
+                      '${c.johu.present ? '있음' : '없음'}'}',
+      ),
+      (
+        '격국',
+        '${c.gyeokguk.name}, 월지 ${c.pillars.month.branch.hanja} 속의 '
+            '${c.gyeokguk.stem.hanja}',
+      ),
       ('규칙', kSajuRuleVersion),
     ];
     return ExpansionTile(
@@ -986,6 +1337,8 @@ class _SajuScreenState extends State<SajuScreen> with TickerProviderStateMixin {
           '해는 입춘에, 달은 절기에 바뀌는 것으로 세웠어요. 절기 시각은 천문 계산값이고 '
           '위의 시각은 태어난 때의 한국 시계 기준이에요. '
           '신강·신약, 보탬이 되는 기운, 운의 점은 자리별 가중치로 잡은 간이 규칙이에요. '
+          '조후는 계절의 차고 더움만(겨울은 화, 여름은 수), 격국은 월지에서 드러난 글자와 '
+          '건록·양인만 봤어요. 격의 성패와 특별한 격은 보지 않아요. '
           '명리에는 여러 유파가 있어 다른 곳의 풀이와 다를 수 있어요.',
           style: theme.textTheme.bodySmall,
         ),

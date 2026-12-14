@@ -16,7 +16,7 @@ import 'solar_terms.dart';
 // - 신강·신약과 보완 오행은 자리별 가중치로 잡는 간이 억부법이다 (정설이 하나가 아니다).
 
 /// 풀이 규칙의 버전. 규칙의 뜻이나 숫자를 바꾸면 올린다.
-const kSajuRuleVersion = 's0.1';
+const kSajuRuleVersion = 's0.2';
 
 enum Gender {
   female('여성'),
@@ -339,6 +339,66 @@ const _branchWeights = <PillarPos, double>{
 const kStrongAbove = 55.0;
 const kWeakBelow = 45.0;
 
+/// 태어난 달의 계절 (월지 기준: 寅卯辰 봄, 巳午未 여름, 申酉戌 가을, 亥子丑 겨울).
+enum Season {
+  spring('봄'),
+  summer('여름'),
+  autumn('가을'),
+  winter('겨울');
+
+  const Season(this.label);
+  final String label;
+}
+
+/// 조후(調候): 태어난 계절의 차고 더움을 고르게 하는 기운.
+///
+/// 간이 규칙이다. 차고 더움만 보고(겨울은 화, 여름은 수), 봄·가을은 부담이
+/// 적다고 본다. 일간과 달마다 따로 정한 옛 표나 마르고 습함은 보지 않는다.
+class Johu {
+  const Johu(this.season, this.need, this.present);
+
+  final Season season;
+
+  /// 계절을 고르는 오행. 봄·가을은 null.
+  final Ohaeng? need;
+
+  /// 그 오행이 여덟 글자에 드러나 있는가.
+  final bool present;
+}
+
+/// 격국(格局): 월지에서 뽑은 사주의 틀.
+///
+/// 간이 규칙이다.
+/// 1. 월지가 일간의 건록 자리면 건록격, 양간의 제왕 자리면 양인격.
+/// 2. 아니면 월지의 본기가 천간에 드러났을 때 본기로, 드러나지 않았으면 드러난
+///    중기·여기로, 아무것도 드러나지 않았으면 본기로 잡는다.
+/// 3. 그렇게 잡은 글자가 비견·겁재면 비견격·월겁격으로 부른다.
+/// 격의 성패(成敗)와 종격·화격 같은 특별한 격은 보지 않는다.
+class Gyeokguk {
+  const Gyeokguk(
+    this.name,
+    this.hanja,
+    this.god,
+    this.stem, {
+    required this.revealed,
+    this.bySeat = false,
+  });
+
+  /// 격의 이름 (정재격 등).
+  final String name;
+  final String hanja;
+
+  /// 격을 잡은 월지 속의 천간과, 그 천간이 일간에게 갖는 십성.
+  final TenGod god;
+  final Stem stem;
+
+  /// 그 천간이 년·월·시의 천간에 드러나 있는가 (투출).
+  final bool revealed;
+
+  /// 월지가 일간의 건록·제왕 자리라서 붙은 이름인가 (건록격·양인격).
+  final bool bySeat;
+}
+
 class SajuChart {
   SajuChart._({
     required this.profile,
@@ -402,6 +462,10 @@ class SajuChart {
   late final List<Star> stars;
   late final Daeun? daeun;
 
+  /// 계절로 본 조후와 월지로 본 격국 (둘 다 간이 규칙).
+  late final Johu johu;
+  late final Gyeokguk gyeokguk;
+
   /// 가장 많은 오행과 가장 적은 오행 (같으면 상생 순서에서 앞선 것).
   Ohaeng get richest => _rank().first;
   Ohaeng get scarcest => _rank().last;
@@ -464,6 +528,64 @@ class SajuChart {
     relations = _findRelations(positions);
     stars = _findStars(positions);
     daeun = _buildDaeun();
+    johu = _buildJohu();
+    gyeokguk = _buildGyeokguk();
+  }
+
+  Johu _buildJohu() {
+    final season = Season.values[((pillars.month.branch.index + 10) % 12) ~/ 3];
+    final need = switch (season) {
+      Season.winter => Ohaeng.fire,
+      Season.summer => Ohaeng.water,
+      _ => null,
+    };
+    return Johu(season, need, need != null && elements[need]! > 0);
+  }
+
+  Gyeokguk _buildGyeokguk() {
+    final dm = dayMaster;
+    final month = pillars.month.branch;
+    final main = month.main;
+    // 드러난 천간: 일간을 뺀 년·월·시의 천간
+    final shown = <Stem>{
+      for (final pos in pillars.positions)
+        if (pos != PillarPos.day) pillars.at(pos)!.stem,
+    };
+
+    final stage = twelveStageOf(dm, month);
+    final seat = stage == TwelveStage.geonrok
+        ? ('건록격', '建祿格')
+        : (stage == TwelveStage.jewang && dm.yang ? ('양인격', '羊刃格') : null);
+    if (seat != null) {
+      return Gyeokguk(
+        seat.$1,
+        seat.$2,
+        tenGodOf(dm, main),
+        main,
+        revealed: shown.contains(main),
+        bySeat: true,
+      );
+    }
+
+    bool isSelf(Stem s) => tenGodOf(dm, s).group == TenGodGroup.self;
+    // 본기 다음으로 중기, 여기 순으로 본다. 비견·겁재는 건너뛴다
+    Stem? other() {
+      for (final s in month.hidden.reversed) {
+        if (s != main && shown.contains(s) && !isSelf(s)) return s;
+      }
+      return null;
+    }
+
+    final pick = !isSelf(main) && shown.contains(main)
+        ? main
+        : (other() ?? main);
+    final god = tenGodOf(dm, pick);
+    final (name, hanja) = switch (god) {
+      TenGod.bigyeon => ('비견격', '比肩格'),
+      TenGod.geopjae => ('월겁격', '月劫格'),
+      _ => ('${god.label}격', '${god.hanja}格'),
+    };
+    return Gyeokguk(name, hanja, god, pick, revealed: shown.contains(pick));
   }
 
   (TenGodGroup, String) _pickHelpful() {

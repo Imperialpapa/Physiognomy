@@ -35,6 +35,18 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body style="background:#0F0A0B">
+  <script>
+    // 홈 화면 바로가기: 브라우저가 주는 설치 기회를 앱이 뜰 때까지 맡아 둔다.
+    // 앱의 "홈 화면에 바로가기 만들기"가 이것으로 설치 창을 띄운다.
+    window.gisaekInstall = { event: null };
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.gisaekInstall.event = e;
+    });
+    window.addEventListener('appinstalled', function () {
+      window.gisaekInstall.event = null;
+    });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
