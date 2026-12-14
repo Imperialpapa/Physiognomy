@@ -1,22 +1,36 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../core/reading.dart';
 import '../../core/reading_store.dart';
 import '../capture/capture_screen.dart';
 import '../history/history_screen.dart';
+import '../physiognomy/innate.dart';
 import '../physiognomy/innate_screen.dart';
 import '../reading/interpretation.dart';
 import '../reading/reading_screen.dart';
 import '../reading/rules.dart';
+import '../saju/profile_store.dart';
+import '../saju/profile_store_settings.dart';
+import '../saju/saju.dart';
+import '../saju/ui/saju_home_card.dart';
+import '../saju/ui/saju_screen.dart';
 import '../timeline/slot_clock.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.store});
+  const HomeScreen({super.key, this.store, this.sajuStore, this.measurement});
 
   /// 이미 열어 둔 저장소 (테스트용). 없으면 앱 문서 폴더의 저장소를 연다.
   final ReadingStore? store;
+
+  /// 생년월일을 두는 곳 (테스트용). 없으면 폰은 설정 파일, 웹은 브라우저 저장소.
+  final SajuProfileStore? sajuStore;
+
+  /// 얼굴 측정을 쓸 수 있는 곳인지. 없으면 웹이 아닐 때 쓸 수 있다고 본다.
+  /// 웹에서는 사주만 열고, 관상·기색은 준비 중이라고 알린다.
+  final bool? measurement;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -24,6 +38,10 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late ReadingStore? _store = widget.store;
+  late final bool _measurement = widget.measurement ?? !kIsWeb;
+  late SajuProfileStore? _sajuStore =
+      widget.sajuStore ?? (_measurement ? null : browserSajuProfileStore());
+  SajuProfile? _saju;
   StreamSubscription<void>? _storeChanges;
   late final AppLifecycleListener _lifecycle;
   Object? _error;
@@ -51,6 +69,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _load() async {
+    if (!_measurement) {
+      await _loadSaju();
+      return;
+    }
     try {
       final store = _store ?? await ReadingStore.open();
       if (!mounted) return;
@@ -61,15 +83,40 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       setState(() {
         _store = store;
+        _sajuStore ??= SettingsSajuProfileStore(store);
         _readings = readings;
         _interpretations = interpretations;
         _wakeMinutes = wake;
         _error = null;
       });
+      await _loadSaju();
     } on Object catch (e) {
       if (!mounted) return;
       setState(() => _error = e);
     }
+  }
+
+  Future<void> _loadSaju() async {
+    final saju = await _sajuStore?.load();
+    if (!mounted) return;
+    setState(() => _saju = saju);
+  }
+
+  Future<void> _openSaju() async {
+    final profiles = _sajuStore;
+    if (profiles == null) return;
+    final store = _store;
+    await openSaju(
+      context,
+      profiles: profiles,
+      faceComingSoon: !_measurement,
+      loadFaceType: store == null
+          ? null
+          : () async => computeInnate(await store.loadAll(),
+                  params: await store.loadRuleParams())
+              .faceType,
+    );
+    await _loadSaju();
   }
 
   Future<void> _push(Widget Function(ReadingStore store) builder) async {
@@ -115,6 +162,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (!_measurement) return _sajuOnlyHome(theme);
     final now = DateTime.now();
     final clock = _clock;
     final todayKey = clock.dayKeyOf(now);
@@ -175,6 +223,11 @@ class _HomeScreenState extends State<HomeScreen> {
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           ),
           const SizedBox(height: 8),
+          SajuHomeCard(
+            profile: _saju,
+            onTap: _sajuStore == null ? null : _openSaju,
+          ),
+          const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: ready ? _openHistory : null,
             icon: const Icon(Icons.query_stats),
@@ -199,14 +252,45 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            '전통 관상 해석에 따른 오락용 풀이입니다. '
-            '사진과 수치, 풀이, 답변은 모두 이 기기에만 저장됩니다.',
+            '전통 관상과 명리 해석에 따른 오락용 풀이입니다. '
+            '사진과 수치, 풀이, 답변, 생년월일은 모두 이 기기에만 저장됩니다.',
             style: theme.textTheme.bodySmall,
           ),
         ],
       ),
     );
   }
+
+  /// 얼굴 측정이 없는 곳(웹)의 홈: 사주만 열고, 관상은 준비 중이라고 알린다.
+  Widget _sajuOnlyHome(ThemeData theme) => Scaffold(
+        appBar: AppBar(title: const Text('기색')),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                SajuHomeCard(profile: _saju, onTap: _openSaju),
+                const SizedBox(height: 8),
+                Card(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  child: const ListTile(
+                    leading: Icon(Icons.face_outlined),
+                    title: Text('관상 · 기색'),
+                    subtitle: Text('휴대폰 앱으로 준비 중…'),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  '전통 명리 해석에 따른 오락용 풀이입니다. '
+                  '생년월일은 이 브라우저에만 저장됩니다.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
 
   Widget _todayCard(ThemeData theme, Interpretation it, Reading reading) {
     final store = _store;

@@ -220,9 +220,20 @@ class ReadingStore {
     return v is int && v >= 0 && v < 1440 ? v : 7 * 60;
   }
 
-  Future<void> saveWakeMinutes(int minutes) async {
+  Future<void> saveWakeMinutes(int minutes) =>
+      saveSetting('wakeMinutes', minutes);
+
+  /// 설정 한 항목 (없으면 null).
+  Future<Object?> loadSetting(String key) async => (await _loadSettings())[key];
+
+  /// 설정 한 항목을 바꾼다. null 을 넣으면 지운다.
+  Future<void> saveSetting(String key, Object? value) async {
     final s = await _loadSettings();
-    s['wakeMinutes'] = minutes;
+    if (value == null) {
+      s.remove(key);
+    } else {
+      s[key] = value;
+    }
     await _settingsFile.writeAsString(jsonEncode(s), flush: true);
   }
 

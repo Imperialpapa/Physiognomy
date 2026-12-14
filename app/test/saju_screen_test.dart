@@ -1,0 +1,592 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gisaek/core/reading_store.dart';
+import 'package:gisaek/features/home/home_screen.dart';
+import 'package:gisaek/features/physiognomy/innate.dart';
+import 'package:gisaek/features/physiognomy/innate_screen.dart';
+import 'package:gisaek/features/saju/ganji.dart';
+import 'package:gisaek/features/saju/profile_store.dart';
+import 'package:gisaek/features/saju/profile_store_settings.dart';
+import 'package:gisaek/features/saju/saju.dart';
+import 'package:gisaek/features/saju/saju_text.dart';
+import 'package:gisaek/features/saju/ui/saju_input_screen.dart';
+import 'package:gisaek/features/saju/ui/saju_screen.dart';
+import 'package:gisaek/features/saju/ui/saju_widgets.dart';
+
+import 'support/sample_readings.dart';
+
+// 사주 화면 흐름. 풀이 화면은 자개 빛이 계속 돌기 때문에 pumpAndSettle 을 쓰지 않는다.
+
+const born2000 = SajuProfile(
+  year: 2000,
+  month: 1,
+  day: 1,
+  minuteOfDay: 720,
+  gender: Gender.male,
+);
+final fixedNow = DateTime(2026, 12, 14, 9);
+
+/// 화면 전환과 등장 연출이 끝날 만큼 시간을 보낸다.
+Future<void> pumpFor(WidgetTester tester, [int milliseconds = 800]) async {
+  for (var t = 0; t < milliseconds; t += 100) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+/// 폰 화면(360×740)에 글자를 1.3배로 키운 조건.
+void usePhone(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2220);
+  tester.view.devicePixelRatio = 3.0;
+  tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+}
+
+Finder get page => find.byType(Scrollable).first;
+
+Future<void> scrollTo(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    250,
+    scrollable: page,
+    maxScrolls: 120,
+  );
+  // 찾은 곳으로 옮겨 간 뒤의 화면을 그린다
+  await tester.pump(const Duration(milliseconds: 100));
+}
+
+/// 화면을 끝까지 내려 보며 모든 부분을 한 번씩 그린다.
+Future<void> scrollThrough(WidgetTester tester, [int steps = 30]) async {
+  for (var i = 0; i < steps; i++) {
+    await tester.drag(page, const Offset(0, -350));
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+Widget sajuScreen(
+  SajuProfile profile, {
+  FaceType? face,
+  bool faceComingSoon = false,
+  SajuProfileStore? profiles,
+}) => MaterialApp(
+  home: SajuScreen(
+    profiles: profiles ?? MemorySajuProfileStore(profile),
+    profile: profile,
+    loadFaceType: face == null ? null : () async => face,
+    faceComingSoon: faceComingSoon,
+    now: fixedNow,
+  ),
+);
+
+void main() {
+  testWidgets('생년월일을 넣으면 저장되고 풀이가 열린다', (tester) async {
+    final profiles = MemorySajuProfileStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () =>
+                    openSaju(context, profiles: profiles, faceComingSoon: true),
+                child: const Text('열기'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('열기'));
+    await pumpFor(tester);
+    expect(find.text('태어난 날과 시각을 알려 주세요'), findsOneWidget);
+
+    // 다 넣기 전에는 풀 수 없다
+    FilledButton button() =>
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, '사주 풀기'));
+    expect(button().onPressed, isNull);
+    await tester.enterText(find.byKey(const Key('saju-date')), '20000101');
+    await tester.pump();
+    expect(button().onPressed, isNull);
+    await tester.enterText(find.byKey(const Key('saju-time')), '1200');
+    await tester.pump();
+    expect(button().onPressed, isNotNull);
+
+    // 넣는 대로 음력 날짜와 네 기둥을 미리 보여 준다
+    expect(find.text('음력 1999년 11월 25일'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((w) => w is GanjiStack && w.ganji.hanja == '戊午'),
+      findsNWidgets(2),
+    ); // 일주와 시주
+
+    await scrollTo(tester, find.widgetWithText(ChoiceChip, '남성'));
+    await tester.tap(find.widgetWithText(ChoiceChip, '남성'));
+    await tester.pump();
+    // 풀기 버튼은 아래에 붙어 있어 스크롤하지 않아도 보인다
+    await tester.tap(find.text('사주 풀기'));
+    await pumpFor(tester, 4500);
+
+    // 풀이: 己卯 丙子 戊午 戊午, 일간 戊
+    expect(find.text('오늘의 운세'), findsOneWidget);
+    await scrollTo(tester, find.text('큰 산의 기운'));
+    expect(find.textContaining('2000년 1월 1일 12:00'), findsOneWidget);
+    expect(find.textContaining('일주 무오'), findsOneWidget);
+    final saved = (await profiles.load())!;
+    expect(
+      [saved.year, saved.month, saved.day, saved.minuteOfDay],
+      [2000, 1, 1, 720],
+    );
+    expect(saved.gender, Gender.male);
+    expect(saved.createdAt, isNotNull);
+  });
+
+  testWidgets('입력: 틀린 값은 까닭을 알려 준다', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SajuInputScreen(
+          profiles: MemorySajuProfileStore(),
+          now: DateTime(2026, 12, 14),
+        ),
+      ),
+    );
+    Future<void> date(String v) async {
+      await tester.enterText(find.byKey(const Key('saju-date')), v);
+      await tester.pump();
+    }
+
+    Future<void> time(String v) async {
+      await tester.enterText(find.byKey(const Key('saju-time')), v);
+      await tester.pump();
+    }
+
+    await time('0720');
+    await date('20230230');
+    expect(find.text('달력에 없는 날짜예요.'), findsOneWidget);
+    await date('18991231');
+    expect(find.text('1900년부터 넣을 수 있어요.'), findsOneWidget);
+    await date('20261215');
+    expect(find.text('아직 오지 않은 날이에요.'), findsOneWidget);
+    await date('19900515');
+    await time('2460');
+    expect(find.text('시각은 00:00부터 23:59까지예요.'), findsOneWidget);
+    await time('0720');
+    expect(find.text('음력 1990년 4월 21일'), findsOneWidget);
+
+    // 음력: 윤달이 있는 달에만 윤달을 고를 수 있다 (2023년은 윤2월)
+    await tester.tap(find.widgetWithText(ChoiceChip, '음력'));
+    await tester.pump();
+    await date('20230101');
+    expect(find.widgetWithText(FilterChip, '윤달'), findsNothing);
+    await date('20230201');
+    expect(find.text('양력 2023년 2월 20일'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilterChip, '윤달'));
+    await tester.pump();
+    expect(find.text('양력 2023년 3월 22일'), findsOneWidget);
+    await date('20230230');
+    expect(find.text('음력에 없는 날짜예요.'), findsOneWidget);
+
+    // 시각을 모르면 시각 없이도 풀 수 있다
+    await date('19900515');
+    await time('');
+    await tester.ensureVisible(find.text('태어난 시각을 몰라요'));
+    await tester.tap(find.text('태어난 시각을 몰라요'));
+    await tester.pump();
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, '사주 풀기'),
+    );
+    expect(button.onPressed, isNotNull);
+  });
+
+  testWidgets('고치기: 넣어 둔 값이 채워져 있고, 처음 저장한 때는 그대로다', (tester) async {
+    final created = DateTime.utc(2026, 11, 1);
+    final profiles = MemorySajuProfileStore();
+    SajuProfile? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              result = await Navigator.of(context).push<SajuProfile>(
+                MaterialPageRoute(
+                  builder: (_) => SajuInputScreen(
+                    profiles: profiles,
+                    initial: SajuProfile(
+                      year: 1988,
+                      month: 7,
+                      day: 1,
+                      minuteOfDay: 600,
+                      gender: Gender.female,
+                      createdAt: created,
+                    ),
+                  ),
+                ),
+              );
+            },
+            child: const Text('열기'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('열기'));
+    await tester.pumpAndSettle();
+    expect(find.text('19880701'), findsOneWidget);
+    expect(find.text('1000'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('saju-time')), '1030');
+    await tester.pump();
+    await tester.tap(find.text('고친 값으로 풀기'));
+    await tester.pumpAndSettle();
+    expect(result!.minuteOfDay, 630);
+    expect(result!.createdAt, created);
+    expect((await profiles.load())!.minuteOfDay, 630);
+  });
+
+  group('풀이 화면', () {
+    testWidgets('폰 화면 + 큰 글자에서도 넘치지 않고, 구획이 모두 나온다', (tester) async {
+      usePhone(tester);
+      await tester.pumpWidget(sajuScreen(born2000, face: FaceType.water));
+      await pumpFor(tester, 3600);
+      // 맨 위: 오늘의 운세 (2026-12-14 의 일진을 일간 戊에 비춘다)
+      final today = fortunesAt(computeSaju(born2000)!, fixedNow).last;
+      expect(find.text('오늘의 운세'), findsOneWidget);
+      expect(
+        find.text(
+          '12월 14일 월요일, '
+          '${today.ganji.label}일(${today.stemGod.label})',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('${godThemes[today.stemGod]!.keyword}의 날'),
+        findsOneWidget,
+      );
+      expect(find.textContaining(godTips[today.stemGod]!), findsOneWidget);
+      // 윤도보다 위, 화면의 첫머리에 있다
+      expect(tester.getTopLeft(find.text('오늘의 운세')).dy, lessThan(140));
+      await scrollTo(tester, find.byType(YundoCompass));
+
+      await scrollTo(tester, find.text('큰 산의 기운'));
+      await scrollTo(tester, find.textContaining('이번 달, 경자월'));
+      await scrollTo(tester, find.textContaining('올해, 병오년'));
+      await scrollTo(tester, find.text('戊土 · 큰 산'));
+      await scrollTo(tester, find.text('보탬이 되는 기운'));
+      await scrollTo(tester, find.textContaining('인성(印星)의 비중이 가장 커요'));
+      // 2000년 1월생 남성: 역행, 2026년에는 둘째 대운(甲戌)
+      await scrollTo(tester, find.textContaining('지금은 갑술 대운이에요'));
+      expect(find.textContaining('역행, 대운수 8'), findsOneWidget);
+      // 월지 子가 일지·시지의 午와 마주 본다
+      await scrollTo(tester, find.textContaining('글자끼리의 합과 충'));
+      await scrollThrough(tester, 1);
+      expect(find.text('충'), findsWidgets);
+      // 일간 戊(토)에게 보탬이 되는 수(水)를 얼굴형(수형)이 지녔다
+      await scrollTo(tester, find.text('얼굴이 사주를 채워 주는 상'));
+      // 맨 아래: 대가의 다른 관점 (긍정적인 면과 부정적인 면)
+      final view = masterView(computeSaju(born2000)!);
+      await scrollTo(tester, find.textContaining('대가의 다른 관점'));
+      await scrollTo(tester, find.text('긍정적인 면'));
+      await scrollTo(tester, find.text(view.bright.last.point));
+      await scrollTo(tester, find.text('부정적인 면'));
+      await scrollTo(tester, find.text(view.shadow.last.point));
+      expect(find.textContaining(view.shadow.last.response), findsOneWidget);
+      await scrollTo(tester, find.text('계산 근거'));
+      await tester.tap(find.text('계산 근거'));
+      await pumpFor(tester, 600);
+      await scrollTo(tester, find.textContaining('대설 1999-12-07'));
+      expect(find.textContaining('11:30 (동경 127.5도 지역시)'), findsOneWidget);
+      await scrollThrough(tester, 6);
+      expect(find.textContaining('오락용 풀이'), findsOneWidget);
+    });
+
+    testWidgets('시각·성별을 모르고 얼굴 측정이 없는 곳(웹)', (tester) async {
+      usePhone(tester);
+      await tester.pumpWidget(
+        sajuScreen(
+          const SajuProfile(year: 2024, month: 2, day: 4),
+          faceComingSoon: true,
+        ),
+      );
+      await pumpFor(tester, 3600);
+      expect(find.text('오늘의 운세'), findsOneWidget);
+      await scrollTo(tester, find.textContaining('시각 모름'));
+      await scrollTo(tester, find.text('알아 둘 점'));
+      expect(find.textContaining('17:27에 입춘이 들어요'), findsOneWidget);
+      await scrollTo(tester, find.textContaining('넣으면 보여요'));
+      await scrollTo(tester, find.textContaining('대운은 성별에 따라'));
+      await scrollTo(tester, find.textContaining('관상은 휴대폰 앱으로 준비 중이에요'));
+      await scrollThrough(tester, 8);
+    });
+
+    testWidgets('움직임 줄이기를 켜면 멈춰 있는 화면이 된다', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpWidget(sajuScreen(born2000));
+      // 끝없이 도는 연출이 없어야 여기서 멈춘다
+      await tester.pumpAndSettle();
+      expect(find.text('오늘의 운세'), findsOneWidget);
+      await scrollTo(tester, find.text('큰 산의 기운'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('지우면 저장소가 비고 화면이 닫힌다', (tester) async {
+      final profiles = MemorySajuProfileStore(born2000);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => openSaju(context, profiles: profiles),
+              child: const Text('열기'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('열기'));
+      await pumpFor(tester, 3600);
+      expect(find.text('오늘의 운세'), findsOneWidget);
+      await tester.tap(find.byTooltip('생년월일 지우기'));
+      await pumpFor(tester);
+      await tester.tap(find.text('지우기'));
+      await pumpFor(tester, 1200);
+      expect(await profiles.load(), isNull);
+      expect(find.text('오늘의 운세'), findsNothing);
+      expect(find.text('열기'), findsOneWidget);
+    });
+  });
+
+  group('홈', () {
+    testWidgets('웹: 사주만 열고 관상은 준비 중이라고 알린다', (tester) async {
+      usePhone(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HomeScreen(
+            measurement: false,
+            sajuStore: MemorySajuProfileStore(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('생년월일을 넣으면 네 기둥과 오늘의 운을 풀어 드려요'), findsOneWidget);
+      expect(find.text('관상 · 기색'), findsOneWidget);
+      expect(find.text('휴대폰 앱으로 준비 중…'), findsOneWidget);
+      expect(find.text('측정 시작'), findsNothing);
+
+      // 눌러서 생년월일을 넣는 화면으로
+      await tester.tap(find.text('사주'));
+      await tester.pumpAndSettle();
+      expect(find.text('태어난 날과 시각을 알려 주세요'), findsOneWidget);
+    });
+
+    testWidgets('웹: 넣어 둔 생년월일이 있으면 일간과 오늘의 일진을 보인다', (tester) async {
+      usePhone(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: HomeScreen(
+            measurement: false,
+            sajuStore: MemorySajuProfileStore(born2000),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('나의 사주, 큰 산의 기운'), findsOneWidget);
+      expect(find.textContaining('오늘은 '), findsOneWidget);
+    });
+
+    testWidgets('폰: 측정 버튼과 함께 사주 들머리가 있다', (tester) async {
+      usePhone(tester);
+      late ReadingStore store;
+      await tester.runAsync(() async {
+        final dir = await Directory.systemTemp.createTemp('gisaek_saju_home');
+        addTearDown(() => dir.delete(recursive: true));
+        store = ReadingStore(dir);
+        await SettingsSajuProfileStore(store).save(born2000);
+      });
+      await tester.pumpWidget(MaterialApp(home: HomeScreen(store: store)));
+      for (var i = 0; i < 25; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 8)),
+        );
+        await tester.pump();
+      }
+      expect(find.text('측정 시작'), findsOneWidget);
+      expect(find.text('휴대폰 앱으로 준비 중…'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('나의 사주, 큰 산의 기운'),
+        200,
+        scrollable: page,
+      );
+    });
+  });
+
+  testWidgets('나의 관상: 얼굴형과 사주의 어울림을 함께 보인다', (tester) async {
+    late ReadingStore store;
+    await tester.runAsync(() async {
+      final dir = await Directory.systemTemp.createTemp('gisaek_saju_innate');
+      addTearDown(() => dir.delete(recursive: true));
+      // 폭도 턱도 넓은 토형 얼굴
+      final reading = readingAt(
+        DateTime(2026, 11, 18, 7, 30),
+        metrics: const {
+          'shape.faceW_cheek': 2.52,
+          'shape.faceW_mouth': 2.3184,
+          'shape.faceLen': 1.8,
+          'shape.noseLen': 0.62,
+          'shape.noseW': 0.52,
+          'shape.mouthW': 0.80,
+          'shape.browGap': 0.55,
+          'shape.browH': 0.40,
+          'shape.earL': 0.30,
+          'shape.earR': 0.30,
+        },
+      );
+      await File(
+        '${dir.path}/readings.jsonl',
+      ).writeAsString('${jsonEncode(reading.toJson())}\n');
+      store = ReadingStore(dir);
+    });
+    Future<void> settle() async {
+      for (var i = 0; i < 25; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 8)),
+        );
+        await tester.pump();
+      }
+    }
+
+    // 생년월일이 없으면 넣는 길을 보인다
+    await tester.pumpWidget(MaterialApp(home: InnateScreen(store: store)));
+    await settle();
+    expect(find.text('토형(土)'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('생년월일 넣기'),
+      200,
+      scrollable: page,
+    );
+
+    // 있으면: 일간 戊(토)와 얼굴형 토형이 같은 기운
+    await tester.pumpWidget(
+      MaterialApp(
+        home: InnateScreen(
+          key: const ValueKey('with saju'),
+          store: store,
+          sajuStore: MemorySajuProfileStore(born2000),
+        ),
+      ),
+    );
+    await settle();
+    await tester.scrollUntilVisible(
+      find.text('겉과 속이 같은 기운'),
+      200,
+      scrollable: page,
+    );
+    expect(find.text('사주 보기'), findsOneWidget);
+  });
+
+  group('저장과 문장', () {
+    test('폰의 설정 파일에 두고, 다른 설정은 건드리지 않는다', () async {
+      final dir = await Directory.systemTemp.createTemp('gisaek_saju_store');
+      addTearDown(() => dir.delete(recursive: true));
+      final store = ReadingStore(dir);
+      final profiles = SettingsSajuProfileStore(store);
+      expect(await profiles.load(), isNull);
+      await store.saveWakeMinutes(6 * 60);
+      await profiles.save(born2000);
+      expect((await profiles.load())!.toJson(), born2000.toJson());
+      expect(await store.loadWakeMinutes(), 360);
+      await profiles.clear();
+      expect(await profiles.load(), isNull);
+      expect(await store.loadWakeMinutes(), 360);
+    });
+
+    test('문자열 저장소: 깨진 값은 없는 것으로 본다', () async {
+      String? slot = '{이건 JSON 이 아니다';
+      final profiles = StringSajuProfileStore(
+        read: () async => slot,
+        write: (v) async => slot = v,
+      );
+      expect(await profiles.load(), isNull);
+      await profiles.save(born2000);
+      expect((await profiles.load())!.year, 2000);
+      await profiles.clear();
+      expect(slot, isNull);
+    });
+
+    test('관상과 사주의 어울림: 여섯 갈래가 모두 긍정·중립의 문장이다', () {
+      final c = computeSaju(born2000)!; // 일간 戊(토), 보탬이 되는 기운 수
+      expect(faceCombo(FaceType.water, c).title, '얼굴이 사주를 채워 주는 상');
+      expect(faceCombo(FaceType.earth, c).title, '겉과 속이 같은 기운');
+      expect(faceCombo(FaceType.metal, c).title, '속의 기운이 밖으로 피어나는 상');
+      expect(faceCombo(FaceType.wood, c).title, '얼굴이 나를 다듬는 상');
+      expect(faceCombo(FaceType.wood, c).face, Ohaeng.wood);
+      // 일간 庚(금): 토형 얼굴이 금을 낳는다
+      final metal = computeSaju(
+        const SajuProfile(year: 2024, month: 1, day: 7, minuteOfDay: 720),
+      )!;
+      expect(metal.dayMaster, Stem.gyeong);
+      final combo = faceCombo(FaceType.earth, metal);
+      expect(
+        combo.title,
+        metal.helpful == Ohaeng.earth ? '얼굴이 사주를 채워 주는 상' : '얼굴이 나를 북돋우는 상',
+      );
+    });
+
+    test('대가의 다른 관점: 좋은 면에는 겸손, 아쉬운 면에는 보완이 함께 붙는다', () {
+      final v = masterView(computeSaju(born2000)!); // 신강, 인성 우세, 금 없음
+      expect(v.bright, hasLength(3));
+      expect(v.shadow, hasLength(3));
+      expect(v.bright[0].point, contains('주관과 추진력'));
+      expect(v.bright[0].response, contains('먼저 묻고'));
+      expect(v.bright[1].point, contains('배우고 받아들이는 힘'));
+      expect(v.shadow[0].point, contains('부딪치기 쉬워요'));
+      expect(v.shadow[1].point, contains('실행이 늦어지거나'));
+      expect(v.shadow[2].point, startsWith('금(金)의 기운이 글자로 드러나 있지 않아'));
+      expect(v.shadow[2].response, elementTips[Ohaeng.metal]);
+
+      // 어떤 사주든 양쪽 세 가지씩, 대응이 빠지지 않는다.
+      // 아쉬운 면은 "그러기 쉽다"로만 말하고 단정하지 않는다.
+      final strengths = <Strength>{};
+      for (var y = 1950; y <= 2020; y += 3) {
+        for (final m in [2, 5, 8, 11]) {
+          final c = computeSaju(
+            SajuProfile(
+              year: y,
+              month: m,
+              day: 10 + y % 15,
+              minuteOfDay: 60 * (y % 24),
+            ),
+          )!;
+          strengths.add(c.strength);
+          final view = masterView(c);
+          expect(view.bright, hasLength(3));
+          expect(view.shadow, hasLength(3));
+          for (final p in [...view.bright, ...view.shadow]) {
+            expect(p.point, isNotEmpty);
+            expect(p.response, isNotEmpty);
+          }
+          for (final p in view.shadow) {
+            expect(p.point, endsWith('쉬워요.'));
+          }
+        }
+      }
+      expect(strengths, Strength.values.toSet());
+    });
+
+    test('운의 문장', () {
+      final c = computeSaju(born2000)!;
+      final f = fortunesAt(c, fixedNow);
+      // 세운 丙午: 戊 일간에게 丙은 편인
+      expect(fortuneHeadline(f[0]), '탐구의 해 · 편인');
+      expect(fortuneLines(f[0], c).first, contains('배움과 직관'));
+      // 월운 庚子: 식신, 子가 일지 午와 충이고 보탬이 되는 수의 기운
+      expect(fortuneHeadline(f[1]), '여유의 달 · 식신');
+      final lines = fortuneLines(f[1], c).join(' ');
+      expect(lines, contains('수(水)의 기운이 들어와'));
+      expect(lines, contains('한 박자 쉬어 가요'));
+      expect(elementBalanceText(c), contains('금(金)의 기운은 글자로 드러나 있지 않아요'));
+      expect(dayMasterTitle(Stem.byeong), '丙火 · 태양');
+      expect(dominantGroup(c), TenGodGroup.resource);
+    });
+  });
+}

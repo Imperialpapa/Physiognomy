@@ -3,13 +3,21 @@ import 'package:flutter/material.dart';
 import '../../core/reading_store.dart';
 import '../reading/rules.dart';
 import '../reading/templates.dart' show kDisclaimer;
+import '../saju/profile_store.dart';
+import '../saju/profile_store_settings.dart';
+import '../saju/saju.dart';
+import '../saju/saju_text.dart';
+import '../saju/ui/saju_screen.dart';
 import 'innate.dart';
 
 /// 나의 관상: 타고난 관상 풀이 (설계서 7.1절).
 class InnateScreen extends StatefulWidget {
-  const InnateScreen({super.key, required this.store});
+  const InnateScreen({super.key, required this.store, this.sajuStore});
 
   final ReadingStore store;
+
+  /// 생년월일을 두는 곳 (테스트용). 없으면 측정 기록과 같은 설정 파일.
+  final SajuProfileStore? sajuStore;
 
   @override
   State<InnateScreen> createState() => _InnateScreenState();
@@ -19,6 +27,9 @@ class _InnateScreenState extends State<InnateScreen> {
   InnateReading? _reading;
   RuleParams _params = RuleParams.defaults;
   Object? _error;
+  late final SajuProfileStore _sajuStore =
+      widget.sajuStore ?? SettingsSajuProfileStore(widget.store);
+  SajuProfile? _saju;
 
   @override
   void initState() {
@@ -30,15 +41,26 @@ class _InnateScreenState extends State<InnateScreen> {
     try {
       final readings = await widget.store.loadAll();
       final params = await widget.store.loadRuleParams();
+      final saju = await _sajuStore.load();
       if (!mounted) return;
       setState(() {
         _params = params;
         _reading = computeInnate(readings, params: params);
+        _saju = saju;
       });
     } on Object catch (e) {
       if (!mounted) return;
       setState(() => _error = e);
     }
+  }
+
+  Future<void> _openSaju() async {
+    await openSaju(
+      context,
+      profiles: _sajuStore,
+      loadFaceType: () async => _reading?.faceType,
+    );
+    await _load();
   }
 
   @override
@@ -73,6 +95,7 @@ class _InnateScreenState extends State<InnateScreen> {
         if (type != null) _faceCard(theme, r, type),
         const SizedBox(height: 8),
         for (final t in r.traits) _traitCard(theme, t),
+        _sajuCard(theme, r),
         const SizedBox(height: 12),
         Text(
           '측정 ${r.readings}회(${r.days}일)의 중앙값으로 풀었어요. '
@@ -123,6 +146,43 @@ class _InnateScreenState extends State<InnateScreen> {
                 style: theme.textTheme.bodyMedium,
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 얼굴형의 오행과 사주의 어울림. 생년월일을 넣기 전에는 넣는 길을 보여 준다.
+  Widget _sajuCard(ThemeData theme, InnateReading r) {
+    final type = r.faceType;
+    final profile = _saju;
+    final chart = profile == null ? null : computeSaju(profile);
+    final combo =
+        type != null && chart != null ? faceCombo(type, chart) : null;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('관상과 사주', style: theme.textTheme.labelLarge),
+            const SizedBox(height: 6),
+            if (combo != null) ...[
+              Text(combo.title, style: theme.textTheme.titleMedium),
+              const SizedBox(height: 6),
+              Text(combo.text, style: theme.textTheme.bodyLarge),
+            ] else
+              Text(
+                chart == null
+                    ? '생년월일을 넣으면 얼굴형의 오행과 사주를 함께 풀어 드려요.'
+                    : '얼굴형이 정해지면 사주와 함께 풀어 드려요.',
+                style: theme.textTheme.bodyLarge,
+              ),
+            const SizedBox(height: 8),
+            FilledButton.tonal(
+              onPressed: _openSaju,
+              child: Text(chart == null ? '생년월일 넣기' : '사주 보기'),
+            ),
           ],
         ),
       ),
